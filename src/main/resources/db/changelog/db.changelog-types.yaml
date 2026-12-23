@@ -16,8 +16,8 @@ databaseChangeLog:
   - property: { name: TINYINT, value: "TINYINT" }
   - property: { name: DECIMAL_19_4, value: "DECIMAL(19,4)" }
   - property: { name: DATE, value: "DATE" }
-  - property: { name: UUID, value: "BINARY(16)", dbms: "mysql,h2" }
-  - property: { name: UUID, value: "UUID", dbms: "postgresql" }
+  - property: { name: UUID, value: "BINARY(16)", dbms: "mysql" }
+  - property: { name: UUID, value: "UUID", dbms: "postgresql,h2" }
   - property: { name: UUID, value: "UNIQUEIDENTIFIER", dbms: "mssql" }
   - property: { name: UUID, value: "RAW(16)", dbms: "oracle" }
   - property: { name: BOOLEAN, value: "BOOLEAN", dbms: "mysql,h2,postgresql" }

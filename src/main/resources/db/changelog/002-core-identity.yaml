@@ -6,16 +6,41 @@ databaseChangeLog:
         - createTable:
             tableName: IDENTITY_USER
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { primaryKey: true, primaryKeyName: PK_IDENTITY_USER, nullable: false } }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: EMAIL, type: ${EMAIL_ADDRESS}, constraints: { nullable: false } }
-              - column: { name: MOBILE_NUMBER, type: ${MOBILE_NUMBER} }
-              - column: { name: DISPLAY_NAME, type: ${VARCHAR_160} }
-              - column: { name: EMAIL_VERIFIED_AT, type: ${TIMESTAMP} }
-              - column: { name: MOBILE_VERIFIED_AT, type: ${TIMESTAMP} }
-              - column: { name: PREFERRED_LANGUAGE, type: ${VARCHAR_50} }
-              - column: { name: STATUS, type: ${VARCHAR_50}, constraints: { nullable: false } }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { primaryKey: true, primaryKeyName: PK_IDENTITY_USER, nullable: false }
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: EMAIL
+                  type: ${EMAIL_ADDRESS}
+                  constraints: { nullable: false }
+              - column:
+                  name: MOBILE_NUMBER
+                  type: ${MOBILE_NUMBER}
+              - column:
+                  name: DISPLAY_NAME
+                  type: ${VARCHAR_160}
+              - column:
+                  name: EMAIL_VERIFIED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: MOBILE_VERIFIED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: PREFERRED_LANGUAGE
+                  type: ${VARCHAR_50}
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
+                  constraints: { nullable: false }
         - addUniqueConstraint:
             tableName: IDENTITY_USER
             columnNames: EMAIL
@@ -24,7 +49,8 @@ databaseChangeLog:
             tableName: IDENTITY_USER
             indexName: IDX_IDENTITY_USER_STATUS
             columns:
-              - column: { name: STATUS }
+              - column:
+                  name: STATUS
 
   - changeSet:
       id: 011-identity-role
@@ -33,11 +59,25 @@ databaseChangeLog:
         - createTable:
             tableName: IDENTITY_ROLE
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { primaryKey: true, primaryKeyName: PK_IDENTITY_ROLE, nullable: false } }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: ROLE_CODE, type: ${VARCHAR_64}, constraints: { nullable: false } }
-              - column: { name: DESCRIPTION, type: ${VARCHAR_255} }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { primaryKey: true, primaryKeyName: PK_IDENTITY_ROLE, nullable: false }
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: ROLE_CODE
+                  type: ${VARCHAR_64}
+                  constraints: { nullable: false }
+              - column:
+                  name: DESCRIPTION
+                  type: ${VARCHAR_255}
         - addUniqueConstraint:
             tableName: IDENTITY_ROLE
             columnNames: ROLE_CODE
@@ -50,11 +90,26 @@ databaseChangeLog:
         - createTable:
             tableName: IDENTITY_USER_ROLE
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { primaryKey: true, primaryKeyName: PK_IDENTITY_USER_ROLE, nullable: false } }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: IDENTITY_USER_ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: IDENTITY_ROLE_ID, type: ${UUID}, constraints: { nullable: false } }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { primaryKey: true, primaryKeyName: PK_IDENTITY_USER_ROLE, nullable: false }
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: IDENTITY_USER_ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: IDENTITY_ROLE_ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
         - addUniqueConstraint:
             tableName: IDENTITY_USER_ROLE
             columnNames: IDENTITY_USER_ID, IDENTITY_ROLE_ID
@@ -79,12 +134,30 @@ databaseChangeLog:
         - createTable:
             tableName: APPLICATION
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { primaryKey: true, primaryKeyName: PK_APPLICATION, nullable: false } }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: CODE, type: ${VARCHAR_64}, constraints: { nullable: false } }
-              - column: { name: NAME, type: ${VARCHAR_160}, constraints: { nullable: false } }
-              - column: { name: STATUS, type: ${VARCHAR_50}, constraints: { nullable: false } }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { primaryKey: true, primaryKeyName: PK_APPLICATION, nullable: false }
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: CODE
+                  type: ${VARCHAR_64}
+                  constraints: { nullable: false }
+              - column:
+                  name: NAME
+                  type: ${VARCHAR_160}
+                  constraints: { nullable: false }
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
+                  constraints: { nullable: false }
         - addUniqueConstraint:
             tableName: APPLICATION
             columnNames: CODE
@@ -97,15 +170,40 @@ databaseChangeLog:
         - createTable:
             tableName: APPLICATION_ACCOUNT
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: IDENTITY_USER_ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: APPLICATION_ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: STATUS, type: ${VARCHAR_50}, constraints: { nullable: false } }
-              - column: { name: EMAIL_VERIFIED_AT, type: ${TIMESTAMP} }
-              - column: { name: REGISTERED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: ACTIVATED_AT, type: ${TIMESTAMP} }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: IDENTITY_USER_ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: APPLICATION_ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
+                  constraints: { nullable: false }
+              - column:
+                  name: EMAIL_VERIFIED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: REGISTERED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: ACTIVATED_AT
+                  type: ${TIMESTAMP}
         - addPrimaryKey:
             tableName: APPLICATION_ACCOUNT
             columnNames: ID
@@ -138,12 +236,30 @@ databaseChangeLog:
         - createTable:
             tableName: APPLICATION_ACCOUNT_AUTH_METHOD
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { primaryKey: true, primaryKeyName: PK_APPLICATION_ACCOUNT_AUTH_METHOD, nullable: false } }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: APPLICATION_ACCOUNT_ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: METHOD_TYPE, type: ${VARCHAR_50}, constraints: { nullable: false } }
-              - column: { name: STATUS, type: ${VARCHAR_50}, constraints: { nullable: false } }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { primaryKey: true, primaryKeyName: PK_APPLICATION_ACCOUNT_AUTH_METHOD, nullable: false }
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: APPLICATION_ACCOUNT_ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: METHOD_TYPE
+                  type: ${VARCHAR_50}
+                  constraints: { nullable: false }
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
+                  constraints: { nullable: false }
         - addUniqueConstraint:
             tableName: APPLICATION_ACCOUNT_AUTH_METHOD
             columnNames: APPLICATION_ACCOUNT_ID, METHOD_TYPE
@@ -162,16 +278,44 @@ databaseChangeLog:
         - createTable:
             tableName: APPLICATION_PASSWORD_CREDENTIAL
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { primaryKey: true, primaryKeyName: PK_APPLICATION_PASSWORD_CREDENTIAL, nullable: false } }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: APPLICATION_ACCOUNT_ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: PASSWORD_HASH, type: ${PASSWORD_HASH}, constraints: { nullable: false } }
-              - column: { name: PASSWORD_CHANGED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: FAILED_ATTEMPTS, type: ${INT}, constraints: { nullable: false } }
-              - column: { name: LAST_FAILED_AT, type: ${TIMESTAMP} }
-              - column: { name: LOCKED_UNTIL, type: ${TIMESTAMP} }
-              - column: { name: STATUS, type: ${VARCHAR_50}, constraints: { nullable: false } }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { primaryKey: true, primaryKeyName: PK_APPLICATION_PASSWORD_CREDENTIAL, nullable: false }
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: APPLICATION_ACCOUNT_ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: PASSWORD_HASH
+                  type: ${PASSWORD_HASH}
+                  constraints: { nullable: false }
+              - column:
+                  name: PASSWORD_CHANGED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: FAILED_ATTEMPTS
+                  type: ${INT}
+                  constraints: { nullable: false }
+              - column:
+                  name: LAST_FAILED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: LOCKED_UNTIL
+                  type: ${TIMESTAMP}
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
+                  constraints: { nullable: false }
         - addUniqueConstraint:
             tableName: APPLICATION_PASSWORD_CREDENTIAL
             columnNames: APPLICATION_ACCOUNT_ID
@@ -190,17 +334,47 @@ databaseChangeLog:
         - createTable:
             tableName: EXTERNAL_IDENTITY
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { primaryKey: true, primaryKeyName: PK_EXTERNAL_IDENTITY, nullable: false } }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: IDENTITY_USER_ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: ISSUER, type: ${OIDC_IDENTIFIER}, constraints: { nullable: false } }
-              - column: { name: SUBJECT, type: ${OIDC_IDENTIFIER}, constraints: { nullable: false } }
-              - column: { name: PROVIDER_EMAIL, type: ${EMAIL_ADDRESS} }
-              - column: { name: EMAIL_VERIFIED, type: ${BOOLEAN}, constraints: { nullable: false } }
-              - column: { name: STATUS, type: ${VARCHAR_50}, constraints: { nullable: false } }
-              - column: { name: LINKED_AT, type: ${TIMESTAMP} }
-              - column: { name: UNLINKED_AT, type: ${TIMESTAMP} }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { primaryKey: true, primaryKeyName: PK_EXTERNAL_IDENTITY, nullable: false }
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: IDENTITY_USER_ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: ISSUER
+                  type: ${OIDC_IDENTIFIER}
+                  constraints: { nullable: false }
+              - column:
+                  name: SUBJECT
+                  type: ${OIDC_IDENTIFIER}
+                  constraints: { nullable: false }
+              - column:
+                  name: PROVIDER_EMAIL
+                  type: ${EMAIL_ADDRESS}
+              - column:
+                  name: EMAIL_VERIFIED
+                  type: ${BOOLEAN}
+                  constraints: { nullable: false }
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
+                  constraints: { nullable: false }
+              - column:
+                  name: LINKED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: UNLINKED_AT
+                  type: ${TIMESTAMP}
         - addUniqueConstraint:
             tableName: EXTERNAL_IDENTITY
             columnNames: ISSUER, SUBJECT
@@ -219,14 +393,37 @@ databaseChangeLog:
         - createTable:
             tableName: APPLICATION_OAUTH_CLIENT
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { primaryKey: true, primaryKeyName: PK_APPLICATION_OAUTH_CLIENT, nullable: false } }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP}, constraints: { nullable: false } }
-              - column: { name: APPLICATION_ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: CLIENT_ID, type: ${VARCHAR_255}, constraints: { nullable: false } }
-              - column: { name: CLIENT_TYPE, type: ${VARCHAR_50}, constraints: { nullable: false } }
-              - column: { name: ALLOWED_SCOPES, type: ${VARCHAR_2000} }
-              - column: { name: STATUS, type: ${VARCHAR_50}, constraints: { nullable: false } }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { primaryKey: true, primaryKeyName: PK_APPLICATION_OAUTH_CLIENT, nullable: false }
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: APPLICATION_ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: CLIENT_ID
+                  type: ${VARCHAR_255}
+                  constraints: { nullable: false }
+              - column:
+                  name: CLIENT_TYPE
+                  type: ${VARCHAR_50}
+                  constraints: { nullable: false }
+              - column:
+                  name: ALLOWED_SCOPES
+                  type: ${VARCHAR_2000}
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
+                  constraints: { nullable: false }
         - addUniqueConstraint:
             tableName: APPLICATION_OAUTH_CLIENT
             columnNames: CLIENT_ID
@@ -246,18 +443,44 @@ databaseChangeLog:
         - createTable:
             tableName: IDENTITY_USER_AUDIT
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: REV, type: ${LONG}, constraints: { nullable: false } }
-              - column: { name: REVTYPE, type: ${TINYINT} }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP} }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP} }
-              - column: { name: EMAIL, type: ${EMAIL_ADDRESS} }
-              - column: { name: MOBILE_NUMBER, type: ${MOBILE_NUMBER} }
-              - column: { name: DISPLAY_NAME, type: ${VARCHAR_160} }
-              - column: { name: EMAIL_VERIFIED_AT, type: ${TIMESTAMP} }
-              - column: { name: MOBILE_VERIFIED_AT, type: ${TIMESTAMP} }
-              - column: { name: PREFERRED_LANGUAGE, type: ${VARCHAR_50} }
-              - column: { name: STATUS, type: ${VARCHAR_50} }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: REV
+                  type: ${LONG}
+                  constraints: { nullable: false }
+              - column:
+                  name: REVTYPE
+                  type: ${TINYINT}
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: EMAIL
+                  type: ${EMAIL_ADDRESS}
+              - column:
+                  name: MOBILE_NUMBER
+                  type: ${MOBILE_NUMBER}
+              - column:
+                  name: DISPLAY_NAME
+                  type: ${VARCHAR_160}
+              - column:
+                  name: EMAIL_VERIFIED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: MOBILE_VERIFIED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: PREFERRED_LANGUAGE
+                  type: ${VARCHAR_50}
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
         - addPrimaryKey:
             tableName: IDENTITY_USER_AUDIT
             columnNames: ID, REV
@@ -272,13 +495,29 @@ databaseChangeLog:
         - createTable:
             tableName: IDENTITY_ROLE_AUDIT
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: REV, type: ${LONG}, constraints: { nullable: false } }
-              - column: { name: REVTYPE, type: ${TINYINT} }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP} }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP} }
-              - column: { name: ROLE_CODE, type: ${VARCHAR_64} }
-              - column: { name: DESCRIPTION, type: ${VARCHAR_255} }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: REV
+                  type: ${LONG}
+                  constraints: { nullable: false }
+              - column:
+                  name: REVTYPE
+                  type: ${TINYINT}
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: ROLE_CODE
+                  type: ${VARCHAR_64}
+              - column:
+                  name: DESCRIPTION
+                  type: ${VARCHAR_255}
         - addPrimaryKey:
             tableName: IDENTITY_ROLE_AUDIT
             columnNames: ID, REV
@@ -293,13 +532,29 @@ databaseChangeLog:
         - createTable:
             tableName: IDENTITY_USER_ROLE_AUDIT
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: REV, type: ${LONG}, constraints: { nullable: false } }
-              - column: { name: REVTYPE, type: ${TINYINT} }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP} }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP} }
-              - column: { name: IDENTITY_USER_ID, type: ${UUID} }
-              - column: { name: IDENTITY_ROLE_ID, type: ${UUID} }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: REV
+                  type: ${LONG}
+                  constraints: { nullable: false }
+              - column:
+                  name: REVTYPE
+                  type: ${TINYINT}
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: IDENTITY_USER_ID
+                  type: ${UUID}
+              - column:
+                  name: IDENTITY_ROLE_ID
+                  type: ${UUID}
         - addPrimaryKey:
             tableName: IDENTITY_USER_ROLE_AUDIT
             columnNames: ID, REV
@@ -314,14 +569,32 @@ databaseChangeLog:
         - createTable:
             tableName: APPLICATION_AUDIT
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: REV, type: ${LONG}, constraints: { nullable: false } }
-              - column: { name: REVTYPE, type: ${TINYINT} }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP} }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP} }
-              - column: { name: CODE, type: ${VARCHAR_64} }
-              - column: { name: NAME, type: ${VARCHAR_160} }
-              - column: { name: STATUS, type: ${VARCHAR_50} }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: REV
+                  type: ${LONG}
+                  constraints: { nullable: false }
+              - column:
+                  name: REVTYPE
+                  type: ${TINYINT}
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: CODE
+                  type: ${VARCHAR_64}
+              - column:
+                  name: NAME
+                  type: ${VARCHAR_160}
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
         - addPrimaryKey:
             tableName: APPLICATION_AUDIT
             columnNames: ID, REV
@@ -336,17 +609,41 @@ databaseChangeLog:
         - createTable:
             tableName: APPLICATION_ACCOUNT_AUDIT
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: REV, type: ${LONG}, constraints: { nullable: false } }
-              - column: { name: REVTYPE, type: ${TINYINT} }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP} }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP} }
-              - column: { name: IDENTITY_USER_ID, type: ${UUID} }
-              - column: { name: APPLICATION_ID, type: ${UUID} }
-              - column: { name: STATUS, type: ${VARCHAR_50} }
-              - column: { name: EMAIL_VERIFIED_AT, type: ${TIMESTAMP} }
-              - column: { name: REGISTERED_AT, type: ${TIMESTAMP} }
-              - column: { name: ACTIVATED_AT, type: ${TIMESTAMP} }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: REV
+                  type: ${LONG}
+                  constraints: { nullable: false }
+              - column:
+                  name: REVTYPE
+                  type: ${TINYINT}
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: IDENTITY_USER_ID
+                  type: ${UUID}
+              - column:
+                  name: APPLICATION_ID
+                  type: ${UUID}
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
+              - column:
+                  name: EMAIL_VERIFIED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: REGISTERED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: ACTIVATED_AT
+                  type: ${TIMESTAMP}
         - addPrimaryKey:
             tableName: APPLICATION_ACCOUNT_AUDIT
             columnNames: ID, REV
@@ -361,14 +658,32 @@ databaseChangeLog:
         - createTable:
             tableName: APPLICATION_ACCOUNT_AUTH_METHOD_AUDIT
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: REV, type: ${LONG}, constraints: { nullable: false } }
-              - column: { name: REVTYPE, type: ${TINYINT} }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP} }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP} }
-              - column: { name: APPLICATION_ACCOUNT_ID, type: ${UUID} }
-              - column: { name: METHOD_TYPE, type: ${VARCHAR_50} }
-              - column: { name: STATUS, type: ${VARCHAR_50} }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: REV
+                  type: ${LONG}
+                  constraints: { nullable: false }
+              - column:
+                  name: REVTYPE
+                  type: ${TINYINT}
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: APPLICATION_ACCOUNT_ID
+                  type: ${UUID}
+              - column:
+                  name: METHOD_TYPE
+                  type: ${VARCHAR_50}
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
         - addPrimaryKey:
             tableName: APPLICATION_ACCOUNT_AUTH_METHOD_AUDIT
             columnNames: ID, REV
@@ -383,17 +698,41 @@ databaseChangeLog:
         - createTable:
             tableName: APPLICATION_PASSWORD_CREDENTIAL_AUDIT
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: REV, type: ${LONG}, constraints: { nullable: false } }
-              - column: { name: REVTYPE, type: ${TINYINT} }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP} }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP} }
-              - column: { name: APPLICATION_ACCOUNT_ID, type: ${UUID} }
-              - column: { name: PASSWORD_CHANGED_AT, type: ${TIMESTAMP} }
-              - column: { name: FAILED_ATTEMPTS, type: ${INT} }
-              - column: { name: LAST_FAILED_AT, type: ${TIMESTAMP} }
-              - column: { name: LOCKED_UNTIL, type: ${TIMESTAMP} }
-              - column: { name: STATUS, type: ${VARCHAR_50} }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: REV
+                  type: ${LONG}
+                  constraints: { nullable: false }
+              - column:
+                  name: REVTYPE
+                  type: ${TINYINT}
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: APPLICATION_ACCOUNT_ID
+                  type: ${UUID}
+              - column:
+                  name: PASSWORD_CHANGED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: FAILED_ATTEMPTS
+                  type: ${INT}
+              - column:
+                  name: LAST_FAILED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: LOCKED_UNTIL
+                  type: ${TIMESTAMP}
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
         - addPrimaryKey:
             tableName: APPLICATION_PASSWORD_CREDENTIAL_AUDIT
             columnNames: ID, REV
@@ -408,19 +747,47 @@ databaseChangeLog:
         - createTable:
             tableName: EXTERNAL_IDENTITY_AUDIT
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: REV, type: ${LONG}, constraints: { nullable: false } }
-              - column: { name: REVTYPE, type: ${TINYINT} }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP} }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP} }
-              - column: { name: IDENTITY_USER_ID, type: ${UUID} }
-              - column: { name: ISSUER, type: ${OIDC_IDENTIFIER} }
-              - column: { name: SUBJECT, type: ${OIDC_IDENTIFIER} }
-              - column: { name: PROVIDER_EMAIL, type: ${EMAIL_ADDRESS} }
-              - column: { name: EMAIL_VERIFIED, type: ${BOOLEAN} }
-              - column: { name: STATUS, type: ${VARCHAR_50} }
-              - column: { name: LINKED_AT, type: ${TIMESTAMP} }
-              - column: { name: UNLINKED_AT, type: ${TIMESTAMP} }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: REV
+                  type: ${LONG}
+                  constraints: { nullable: false }
+              - column:
+                  name: REVTYPE
+                  type: ${TINYINT}
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: IDENTITY_USER_ID
+                  type: ${UUID}
+              - column:
+                  name: ISSUER
+                  type: ${OIDC_IDENTIFIER}
+              - column:
+                  name: SUBJECT
+                  type: ${OIDC_IDENTIFIER}
+              - column:
+                  name: PROVIDER_EMAIL
+                  type: ${EMAIL_ADDRESS}
+              - column:
+                  name: EMAIL_VERIFIED
+                  type: ${BOOLEAN}
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
+              - column:
+                  name: LINKED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: UNLINKED_AT
+                  type: ${TIMESTAMP}
         - addPrimaryKey:
             tableName: EXTERNAL_IDENTITY_AUDIT
             columnNames: ID, REV
@@ -435,16 +802,38 @@ databaseChangeLog:
         - createTable:
             tableName: APPLICATION_OAUTH_CLIENT_AUDIT
             columns:
-              - column: { name: ID, type: ${UUID}, constraints: { nullable: false } }
-              - column: { name: REV, type: ${LONG}, constraints: { nullable: false } }
-              - column: { name: REVTYPE, type: ${TINYINT} }
-              - column: { name: CREATED_AT, type: ${TIMESTAMP} }
-              - column: { name: UPDATED_AT, type: ${TIMESTAMP} }
-              - column: { name: APPLICATION_ID, type: ${UUID} }
-              - column: { name: CLIENT_ID, type: ${VARCHAR_255} }
-              - column: { name: CLIENT_TYPE, type: ${VARCHAR_50} }
-              - column: { name: ALLOWED_SCOPES, type: ${VARCHAR_2000} }
-              - column: { name: STATUS, type: ${VARCHAR_50} }
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: REV
+                  type: ${LONG}
+                  constraints: { nullable: false }
+              - column:
+                  name: REVTYPE
+                  type: ${TINYINT}
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: APPLICATION_ID
+                  type: ${UUID}
+              - column:
+                  name: CLIENT_ID
+                  type: ${VARCHAR_255}
+              - column:
+                  name: CLIENT_TYPE
+                  type: ${VARCHAR_50}
+              - column:
+                  name: ALLOWED_SCOPES
+                  type: ${VARCHAR_2000}
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
         - addPrimaryKey:
             tableName: APPLICATION_OAUTH_CLIENT_AUDIT
             columnNames: ID, REV

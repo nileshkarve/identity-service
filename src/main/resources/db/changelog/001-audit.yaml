@@ -32,12 +32,14 @@ databaseChangeLog:
             tableName: REVINFO
             indexName: IDX_REVINFO_ACTOR_TYPE
             columns:
-              - column: { name: ACTOR_TYPE }
+              - column:
+                  name: ACTOR_TYPE
         - createIndex:
             tableName: REVINFO
             indexName: IDX_REVINFO_ACTOR_USER_ID
             columns:
-              - column: { name: ACTOR_USER_ID }
+              - column:
+                  name: ACTOR_USER_ID
 
   - changeSet:
       id: 002-identity-audit-event
@@ -54,10 +56,18 @@ databaseChangeLog:
                   name: ACTOR_TYPE
                   type: ${AUDIT_ACTOR_TYPE}
                   constraints: { nullable: false }
-              - column: { name: ACTOR_USER_ID, type: ${UUID} }
-              - column: { name: APPLICATION_ACCOUNT_ID, type: ${UUID} }
-              - column: { name: ACTOR_CLIENT_ID, type: ${VARCHAR_64} }
-              - column: { name: APPLICATION_ID, type: ${UUID} }
+              - column:
+                  name: ACTOR_USER_ID
+                  type: ${UUID}
+              - column:
+                  name: APPLICATION_ACCOUNT_ID
+                  type: ${UUID}
+              - column:
+                  name: ACTOR_CLIENT_ID
+                  type: ${VARCHAR_64}
+              - column:
+                  name: APPLICATION_ID
+                  type: ${UUID}
               - column:
                   name: EVENT_TYPE
                   type: ${VARCHAR_64}
@@ -70,19 +80,24 @@ databaseChangeLog:
                   name: OCCURRED_AT
                   type: ${TIMESTAMP}
                   constraints: { nullable: false }
-              - column: { name: SAFE_METADATA, type: ${VARCHAR_4000} }
+              - column:
+                  name: SAFE_METADATA
+                  type: ${VARCHAR_4000}
         - createIndex:
             tableName: IDENTITY_AUDIT_EVENT
             indexName: IDX_IDENTITY_AUDIT_EVENT_OCCURRED_AT
             columns:
-              - column: { name: OCCURRED_AT }
+              - column:
+                  name: OCCURRED_AT
         - createIndex:
             tableName: IDENTITY_AUDIT_EVENT
             indexName: IDX_IDENTITY_AUDIT_EVENT_ACTOR_USER_ID
             columns:
-              - column: { name: ACTOR_USER_ID }
+              - column:
+                  name: ACTOR_USER_ID
         - createIndex:
             tableName: IDENTITY_AUDIT_EVENT
             indexName: IDX_IDENTITY_AUDIT_EVENT_EVENT_TYPE
             columns:
-              - column: { name: EVENT_TYPE }
+              - column:
+                  name: EVENT_TYPE
