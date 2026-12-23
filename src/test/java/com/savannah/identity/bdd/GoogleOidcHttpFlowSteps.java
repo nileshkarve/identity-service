@@ -8,6 +8,7 @@ import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
@@ -37,8 +38,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 public class GoogleOidcHttpFlowSteps {
     private static final String ISSUER = "http://localhost:9561";
     private static final String CLIENT_ID = "identity-google-local";
-    private static final String EMAIL = "google-http-flow@identity.test";
     private static final String SUBJECT = "google-bdd-subject";
+    private static final RSAKey GOOGLE_TEST_KEY = createSigningKey("bdd-google-key");
     @Autowired WireMockServer googleServer;
     @Autowired ApplicationRepository applications;
     @Autowired ApplicationOauthClientRepository clients;
@@ -51,21 +52,42 @@ public class GoogleOidcHttpFlowSteps {
 
     private HttpResponse<String> callback;
     private String applicationCode;
+    private String email;
+    private String failureMode = "none";
 
     @Given("Google OAuth is configured for an enabled Savannah application")
     public void configuredApplication() {
-        applicationCode = "GOOGLE_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
-        Application app = applications.saveAndFlush(new Application(applicationCode, applicationCode));
-        app.setGoogleOidcEnabled(true);
-        applications.saveAndFlush(app);
-        clients.saveAndFlush(new ApplicationOauthClient(app.getId(), CLIENT_ID, "OIDC", "openid,email,profile"));
+        failureMode = "none";
+        email = "google-http-flow-" + UUID.randomUUID() + "@identity.test";
+        var existingClient = clients.findByClientId(CLIENT_ID);
+        Application app;
+        if (existingClient.isPresent()) {
+            app = applications.findById(existingClient.orElseThrow().getApplicationId()).orElseThrow();
+            applicationCode = app.getCode();
+        } else {
+            applicationCode = "GOOGLE_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
+            app = new Application(applicationCode, applicationCode);
+            app.setGoogleOidcEnabled(true);
+            app = applications.saveAndFlush(app);
+            clients.saveAndFlush(new ApplicationOauthClient(app.getId(), CLIENT_ID, "OIDC", "openid,email,profile"));
+        }
         mail.clear();
         googleServer.resetAll();
         googleServer.stubFor(get(urlEqualTo("/.well-known/openid-configuration"))
                 .willReturn(okJson(resource("wiremock/google/openid-configuration.json"))));
-        googleServer.stubFor(get(urlEqualTo("/userinfo")).willReturn(okJson(resource("wiremock/google/userinfo.json"))));
+        googleServer.stubFor(get(urlEqualTo("/userinfo")).willReturn(okJson("{\"sub\":\"" + SUBJECT
+                + "\",\"email\":\"" + email + "\",\"email_verified\":true,\"name\":\"Google BDD User\"}")));
         System.out.println("[WireMock Google OIDC] Scenario stubs: GET /.well-known/openid-configuration, GET /userinfo");
     }
+
+    @Given("Google OAuth is configured to return an ID token with an invalid signature")
+    public void invalidSignatureFlow() { configuredApplication(); failureMode = "signature"; }
+
+    @Given("Google OAuth is configured to return an ID token with an incorrect nonce")
+    public void incorrectNonceFlow() { configuredApplication(); failureMode = "nonce"; }
+
+    @Given("Google OAuth is configured with a mismatched callback state")
+    public void mismatchedStateFlow() { configuredApplication(); failureMode = "state"; }
 
     @When("the browser completes Google's authorization-code login")
     public void completeAuthorizationCodeLogin() throws Exception {
@@ -82,16 +104,18 @@ public class GoogleOidcHttpFlowSteps {
         assertThat(nonce).isNotBlank();
         assertThat(state).isNotBlank();
 
-        var key = new RSAKeyGenerator(2048).keyID("bdd-google-key").generate();
+        RSAKey key = GOOGLE_TEST_KEY;
         googleServer.stubFor(get(urlEqualTo("/jwks"))
                 .willReturn(okJson(new JWKSet(key.toPublicJWK()).toString())));
         SignedJWT idToken = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256)
                 .keyID(key.getKeyID()).build(), new JWTClaimsSet.Builder()
                 .issuer(ISSUER).subject(SUBJECT).audience(CLIENT_ID)
                 .issueTime(new Date()).expirationTime(Date.from(Instant.now().plusSeconds(300)))
-                .claim("nonce", nonce).claim("email", EMAIL).claim("email_verified", true)
+                .claim("nonce", "nonce".equals(failureMode) ? nonce + "-mismatch" : nonce)
+                .claim("email", email).claim("email_verified", true)
                 .claim("name", "Google BDD User").build());
-        idToken.sign(new RSASSASigner(key));
+        idToken.sign(new RSASSASigner("signature".equals(failureMode)
+                ? new RSAKeyGenerator(2048).keyID("wrong-bdd-google-key").generate() : key));
         String tokenBody = "{\"access_token\":\"wiremock-access-token\",\"token_type\":\"Bearer\","
                 + "\"expires_in\":300,\"scope\":\"openid profile email\",\"id_token\":\""
                 + idToken.serialize() + "\"}";
@@ -100,7 +124,7 @@ public class GoogleOidcHttpFlowSteps {
 
         URI callbackUri = URI.create("http://localhost:" + port + contextPath
                 + "/login/oauth2/code/google?code=valid-bdd-code&state="
-                + java.net.URLEncoder.encode(state, StandardCharsets.UTF_8));
+                + java.net.URLEncoder.encode("state".equals(failureMode) ? state + "-mismatch" : state, StandardCharsets.UTF_8));
         callback = browser.send(HttpRequest.newBuilder(callbackUri).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
     }
@@ -108,7 +132,7 @@ public class GoogleOidcHttpFlowSteps {
     @Then("the OAuth callback creates an active account without sending activation mail")
     public void verifyAccount() {
         assertThat(callback.statusCode()).isEqualTo(204);
-        IdentityUser user = users.findByEmailIgnoreCase(EMAIL).orElseThrow();
+        IdentityUser user = users.findByEmailIgnoreCase(email).orElseThrow();
         Application app = applications.findByCode(applicationCode).orElseThrow();
         ApplicationAccount account = accounts.findByIdentityUserIdAndApplicationId(user.getId(), app.getId()).orElseThrow();
         assertThat(account.getStatus()).isEqualTo(ApplicationAccountStatus.ACTIVE);
@@ -120,6 +144,12 @@ public class GoogleOidcHttpFlowSteps {
         assertThat(googleServer.getAllServeEvents()).anyMatch(event -> event.getRequest().getUrl().equals("/userinfo"));
     }
 
+    @Then("the OAuth callback rejects the provider response without creating an identity")
+    public void verifyProviderResponseRejected() {
+        assertThat(callback.statusCode()).isNotEqualTo(204);
+        assertThat(users.findByEmailIgnoreCase(email)).isEmpty();
+    }
+
     private static Map<String, String> query(URI uri) {
         Map<String, String> values = new HashMap<>();
         for (String pair : uri.getRawQuery().split("&")) {
@@ -128,6 +158,14 @@ public class GoogleOidcHttpFlowSteps {
                     parts.length == 1 ? "" : URLDecoder.decode(parts[1], StandardCharsets.UTF_8));
         }
         return values;
+    }
+
+    private static RSAKey createSigningKey(String keyId) {
+        try {
+            return new RSAKeyGenerator(2048).keyID(keyId).generate();
+        } catch (com.nimbusds.jose.JOSEException ex) {
+            throw new ExceptionInInitializerError(ex);
+        }
     }
 
     private static String resource(String path) {
