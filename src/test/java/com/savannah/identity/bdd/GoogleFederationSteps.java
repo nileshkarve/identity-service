@@ -39,6 +39,10 @@ public class GoogleFederationSteps {
     private ApplicationAccount account;
     private String challengeToken;
     private boolean rejected;
+    private UUID firstApplicationId;
+    private String firstClientId;
+    private String secondClientId;
+    private int rejectedApplications;
 
     @Given("a Savannah application with Google sign-in enabled")
     public void enabledSavannah() { setUpApplication(true); }
@@ -170,6 +174,86 @@ public class GoogleFederationSteps {
     public void subjectCannotTransfer() {
         assertThat(externalIdentities.findByIssuerAndSubject(issuer,subject).orElseThrow().getIdentityUserId())
                 .isEqualTo(owner.getId());
+    }
+
+    @Given("a globally disabled Google identity has accounts in two enabled applications")
+    public void globallyDisabledAcrossApplications() { prepareGlobalStatusAcrossApplications(EntityStatus.DISABLED); }
+
+    @Given("a globally locked Google identity has accounts in two enabled applications")
+    public void globallyLockedAcrossApplications() { prepareGlobalStatusAcrossApplications(EntityStatus.LOCKED); }
+
+    @When("the identity attempts Google login to either application")
+    public void globalStatusBlocksApplications() {
+        rejectedApplications = 0;
+        for (String id : new String[] { firstClientId, secondClientId }) {
+            try { google.register(id, issuer, subject, email, "Google User", true); }
+            catch (OAuth2AuthenticationException expected) { rejectedApplications++; }
+        }
+    }
+
+    @Then("Google login is rejected for both application accounts")
+    public void verifyGlobalBlock() {
+        assertThat(rejectedApplications).isEqualTo(2);
+        assertThat(users.findByEmailIgnoreCase(email).orElseThrow().getStatus())
+                .isIn(EntityStatus.DISABLED, EntityStatus.LOCKED);
+        assertThat(accounts.findByIdentityUserIdAndApplicationId(owner.getId(), firstApplicationId)
+                .orElseThrow().getStatus()).isEqualTo(ApplicationAccountStatus.ACTIVE);
+        assertThat(accounts.findByIdentityUserIdAndApplicationId(owner.getId(), application.getId())
+                .orElseThrow().getStatus()).isEqualTo(ApplicationAccountStatus.ACTIVE);
+    }
+
+    @Given("one Google application account is disabled while another remains enabled")
+    public void applicationDisableIsScoped() {
+        setUpApplication(true);
+        email = "app-disable-" + UUID.randomUUID() + "@identity.test";
+        issuer = "http://localhost:9561";
+        subject = "app-disable-subject-" + UUID.randomUUID();
+        firstApplicationId = application.getId();
+        firstClientId = clientId;
+        google.register(firstClientId, issuer, subject, email, "Google User", true);
+        owner = users.findByEmailIgnoreCase(email).orElseThrow();
+        ApplicationAccount first = accounts.findByIdentityUserIdAndApplicationId(owner.getId(), firstApplicationId).orElseThrow();
+        first.changeStatus(ApplicationAccountStatus.DISABLED);
+        accounts.saveAndFlush(first);
+
+        setUpApplication(true);
+        secondClientId = clientId;
+        google.register(secondClientId, issuer, subject, email, "Google User", true);
+    }
+
+    @When("the identity retries Google login in each application")
+    public void appScopedRetry() {
+        boolean firstRejected = false;
+        try { google.register(firstClientId, issuer, subject, email, "Google User", true); }
+        catch (IllegalStateException expected) { firstRejected = true; }
+        assertThat(firstRejected).isTrue();
+        google.register(secondClientId, issuer, subject, email, "Google User", true);
+    }
+
+    @Then("only the disabled application account is blocked")
+    public void onlyOneAppBlocked() {
+        assertThat(accounts.findByIdentityUserIdAndApplicationId(owner.getId(), firstApplicationId)
+                .orElseThrow().getStatus()).isEqualTo(ApplicationAccountStatus.DISABLED);
+        assertThat(accounts.findByIdentityUserIdAndApplicationId(owner.getId(), application.getId())
+                .orElseThrow().getStatus()).isEqualTo(ApplicationAccountStatus.ACTIVE);
+        assertThat(owner.getStatus()).isEqualTo(EntityStatus.ACTIVE);
+    }
+
+    private void prepareGlobalStatusAcrossApplications(EntityStatus status) {
+        setUpApplication(true);
+        firstApplicationId = application.getId();
+        firstClientId = clientId;
+        email = "global-status-" + UUID.randomUUID() + "@identity.test";
+        issuer = "http://localhost:9561";
+        subject = "global-status-subject-" + UUID.randomUUID();
+        google.register(firstClientId, issuer, subject, email, "Google User", true);
+        owner = users.findByEmailIgnoreCase(email).orElseThrow();
+
+        setUpApplication(true);
+        secondClientId = clientId;
+        google.register(secondClientId, issuer, subject, email, "Google User", true);
+        owner.changeStatus(status);
+        users.saveAndFlush(owner);
     }
 
     private void setUpApplication(boolean googleEnabled) {

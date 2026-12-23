@@ -23,3 +23,18 @@ Feature: Application-scoped Google federation and account linking
     Given a Google subject is already linked to another global identity
     When a different identity proves an account-link challenge for that subject
     Then the provider subject remains with its original identity
+
+  Scenario: A globally disabled identity is blocked from Google login across applications
+    Given a globally disabled Google identity has accounts in two enabled applications
+    When the identity attempts Google login to either application
+    Then Google login is rejected for both application accounts
+
+  Scenario: A globally locked identity is blocked from Google login across applications
+    Given a globally locked Google identity has accounts in two enabled applications
+    When the identity attempts Google login to either application
+    Then Google login is rejected for both application accounts
+
+  Scenario: Disabling one application account does not disable another application account
+    Given one Google application account is disabled while another remains enabled
+    When the identity retries Google login in each application
+    Then only the disabled application account is blocked
