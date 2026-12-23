@@ -46,29 +46,29 @@ public class IdentityPlatformSteps {
     }
     @When("the administrator redeems the activation link with the initial password")
     public void activateAdmin() {
-        var result=client.post().uri("/bdd/api/v1/public/activations").contentType(MediaType.APPLICATION_JSON)
+        var result=client.post().uri("/api/v1/public/activations").contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("token",currentToken,"newPassword",ADMIN_PASSWORD)).exchange();
         lastStatus=result.returnResult(String.class).getStatus().value();
         assertThat(lastStatus).isEqualTo(200);
     }
     @Then("the administrator authenticates using the database-backed console account")
     public void adminCanAuthenticate() {
-        client.get().uri("/bdd/api/v1/users/me").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD)).exchange().expectStatus().isOk();
+        client.get().uri("/api/v1/users/me").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD)).exchange().expectStatus().isOk();
     }
     @Then("the administrator can inspect the user's Envers revision history")
     public void inspectAuditHistory() {
         IdentityUser admin=users.findByEmailIgnoreCase(adminEmail).orElseThrow();
-        client.get().uri("/bdd/api/v1/admin/users/{id}/history",admin.getId())
+        client.get().uri("/api/v1/admin/users/{id}/history",admin.getId())
             .headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD)).exchange().expectStatus().isOk();
     }
     @Then("the consumed activation token cannot be replayed")
     public void replayConsumedToken() {
-        client.post().uri("/bdd/api/v1/public/activations").contentType(MediaType.APPLICATION_JSON)
+        client.post().uri("/api/v1/public/activations").contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("token",currentToken,"newPassword",ADMIN_PASSWORD)).exchange().expectStatus().isBadRequest();
     }
     @When("the administrator submits a password field during console user creation")
     public void submitsPasswordField() {
-        var response=client.post().uri("/bdd/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
+        var response=client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("email","password-field@identity.test","displayName","No Password","password","must-not-be-accepted"))
             .exchange();
@@ -81,32 +81,32 @@ public class IdentityPlatformSteps {
     }
     @When("the administrator creates a console user and the user activates the account")
     public void createAndActivateServiceUser() {
-        var created=client.post().uri("/bdd/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
+        var created=client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("email",SERVICE_USER_EMAIL,"displayName","Service User","role","IDENTITY_SERVICE_USER")).exchange();
         assertThat(created.returnResult(String.class).getStatus().value()).isEqualTo(202);
         assertThat(mail.latestMessage().getTo()).contains(SERVICE_USER_EMAIL);
         String token=tokenFrom(mail.latestMessage().getText());
-        var activated=client.post().uri("/bdd/api/v1/public/activations").contentType(MediaType.APPLICATION_JSON)
+        var activated=client.post().uri("/api/v1/public/activations").contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("token",token,"newPassword",SERVICE_USER_PASSWORD)).exchange();
         assertThat(activated.returnResult(String.class).getStatus().value()).isEqualTo(200);
     }
     @Then("the console user can manage applications but cannot create users")
     public void serviceUserRbac() {
-        client.post().uri("/bdd/api/v1/applications").headers(h->h.setBasicAuth(SERVICE_USER_EMAIL,SERVICE_USER_PASSWORD))
+        client.post().uri("/api/v1/applications").headers(h->h.setBasicAuth(SERVICE_USER_EMAIL,SERVICE_USER_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON).body(Map.of("code","SAVANNAH","name","Savannah ERP"))
             .exchange().expectStatus().isOk();
-        client.patch().uri("/bdd/api/v1/applications/SAVANNAH").headers(h->h.setBasicAuth(SERVICE_USER_EMAIL,SERVICE_USER_PASSWORD))
+        client.patch().uri("/api/v1/applications/SAVANNAH").headers(h->h.setBasicAuth(SERVICE_USER_EMAIL,SERVICE_USER_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON).body(Map.of("name","Savannah ERP Application","status","ACTIVE"))
             .exchange().expectStatus().isOk();
-        client.post().uri("/bdd/api/v1/admin/users").headers(h->h.setBasicAuth(SERVICE_USER_EMAIL,SERVICE_USER_PASSWORD))
+        client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(SERVICE_USER_EMAIL,SERVICE_USER_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON).body(Map.of("email","forbidden@identity.test","displayName","Forbidden User"))
             .exchange().expectStatus().isForbidden();
     }
     @When("a mail delivery failure occurs while an administrator creates a user")
     public void simulateMailFailure() {
         mail.failNextSend();
-        var result=client.post().uri("/bdd/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
+        var result=client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("email",ROLLBACK_EMAIL,"displayName","Rollback User","role","IDENTITY_SERVICE_USER")).exchange();
         lastStatus=result.returnResult(String.class).getStatus().value();
@@ -119,7 +119,7 @@ public class IdentityPlatformSteps {
     }
     @When("the administrator creates a user with mixed-case email and a valid E.164 mobile number")
     public void createMixedCaseEmail() {
-        lastStatus=client.post().uri("/bdd/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
+        lastStatus=client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("email","Mixed.Case@Identity.Test","displayName","Mixed Case","mobileNumber","+919876543210"))
             .exchange().returnResult(String.class).getStatus().value();
@@ -128,19 +128,19 @@ public class IdentityPlatformSteps {
     public void assertEmailAndMobileRules() {
         assertThat(lastStatus).isEqualTo(202);
         assertThat(users.findByEmailIgnoreCase("mixed.case@identity.test").orElseThrow().getEmail()).isEqualTo("Mixed.Case@Identity.Test");
-        client.post().uri("/bdd/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
+        client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON).body(Map.of("email","mixed.case@identity.test","displayName","Duplicate"))
             .exchange().expectStatus().is4xxClientError();
-        client.post().uri("/bdd/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
+        client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON).body(Map.of("email"," mixed@identity.test ","displayName","Whitespace"))
             .exchange().expectStatus().isBadRequest();
-        client.post().uri("/bdd/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
+        client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON).body(Map.of("email","mobile-invalid@identity.test","displayName","Invalid Mobile","mobileNumber","12345"))
             .exchange().expectStatus().isBadRequest();
     }
     @When("the resend endpoint is called for an unknown email")
     public void resendUnknownEmail() {
-        var response=client.post().uri("/bdd/api/v1/public/activations/resend").contentType(MediaType.APPLICATION_JSON)
+        var response=client.post().uri("/api/v1/public/activations/resend").contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("email","unknown@identity.test","applicationCode","SAVANNAH")).exchange().returnResult(String.class);
         lastStatus=response.getStatus().value(); capturedResponse=response.getResponseBody();
     }
@@ -152,7 +152,7 @@ public class IdentityPlatformSteps {
     }
     @When("an invalid activation link is submitted with Hindi selected")
     public void submitInvalidHindiActivation() {
-        var result=client.post().uri("/bdd/api/v1/public/activations").header("Accept-Language","hi")
+        var result=client.post().uri("/api/v1/public/activations").header("Accept-Language","hi")
             .contentType(MediaType.APPLICATION_JSON).body(Map.of("token","tampered-token","newPassword",ADMIN_PASSWORD))
             .exchange().returnResult(String.class);
         lastStatus=result.getStatus().value(); capturedResponse=result.getResponseBody();
