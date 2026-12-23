@@ -49,3 +49,6 @@ databaseChangeLog:
   - property: { name: OIDC_IDENTIFIER, value: "VARCHAR(2000) COLLATE utf8mb4_bin", dbms: "mysql" }
   - property: { name: OIDC_IDENTIFIER, value: "VARCHAR(2000)", dbms: "h2,postgresql,oracle" }
   - property: { name: OIDC_IDENTIFIER, value: "NVARCHAR(2000) COLLATE Latin1_General_100_BIN2", dbms: "mssql" }
+  - property: { name: OIDC_SUBJECT, value: "VARCHAR(255) COLLATE utf8mb4_bin", dbms: "mysql" }
+  - property: { name: OIDC_SUBJECT, value: "VARCHAR(255)", dbms: "h2,postgresql,oracle" }
+  - property: { name: OIDC_SUBJECT, value: "NVARCHAR(255) COLLATE Latin1_General_100_BIN2", dbms: "mssql" }

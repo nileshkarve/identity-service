@@ -356,7 +356,11 @@ databaseChangeLog:
                   constraints: { nullable: false }
               - column:
                   name: SUBJECT
-                  type: ${OIDC_IDENTIFIER}
+                  type: ${OIDC_SUBJECT}
+                  constraints: { nullable: false }
+              - column:
+                  name: ISSUER_SUBJECT_HASH
+                  type: ${HASH_SHA256}
                   constraints: { nullable: false }
               - column:
                   name: PROVIDER_EMAIL
@@ -377,8 +381,8 @@ databaseChangeLog:
                   type: ${TIMESTAMP}
         - addUniqueConstraint:
             tableName: EXTERNAL_IDENTITY
-            columnNames: ISSUER, SUBJECT
-            constraintName: UK_EXTERNAL_IDENTITY_ISSUER_SUBJECT
+            columnNames: ISSUER_SUBJECT_HASH
+            constraintName: UK_EXTERNAL_IDENTITY_KEY_HASH
         - addForeignKeyConstraint:
             baseTableName: EXTERNAL_IDENTITY
             baseColumnNames: IDENTITY_USER_ID
@@ -772,7 +776,10 @@ databaseChangeLog:
                   type: ${OIDC_IDENTIFIER}
               - column:
                   name: SUBJECT
-                  type: ${OIDC_IDENTIFIER}
+                  type: ${OIDC_SUBJECT}
+              - column:
+                  name: ISSUER_SUBJECT_HASH
+                  type: ${HASH_SHA256}
               - column:
                   name: PROVIDER_EMAIL
                   type: ${EMAIL_ADDRESS}
