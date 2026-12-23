@@ -7,3 +7,6 @@ databaseChangeLog:
       file: db/changelog/002-core-identity.yaml
   - include:
       file: db/changelog/003-challenges.yaml
+  - include:
+      file: 005-application-account-lockout.yaml
+      relativeToChangelogFile: true

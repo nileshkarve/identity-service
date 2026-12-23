@@ -1,0 +1,235 @@
+package com.savannah.identity.service;
+
+import com.savannah.identity.domain.Application;
+import com.savannah.identity.domain.ApplicationAccount;
+import com.savannah.identity.domain.ApplicationAccountAuthMethod;
+import com.savannah.identity.domain.ApplicationAccountStatus;
+import com.savannah.identity.domain.ApplicationPasswordCredential;
+import com.savannah.identity.domain.AuditEventType;
+import com.savannah.identity.domain.AuditOutcome;
+import com.savannah.identity.domain.ChallengePurpose;
+import com.savannah.identity.domain.EntityStatus;
+import com.savannah.identity.domain.IdentityChallenge;
+import com.savannah.identity.domain.IdentityUser;
+import com.savannah.identity.repository.ApplicationAccountAuthMethodRepository;
+import com.savannah.identity.repository.ApplicationAccountRepository;
+import com.savannah.identity.repository.ApplicationPasswordCredentialRepository;
+import com.savannah.identity.repository.ApplicationRepository;
+import com.savannah.identity.repository.IdentityChallengeRepository;
+import com.savannah.identity.repository.IdentityUserRepository;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ApplicationPasswordService {
+
+    private final IdentityUserRepository users;
+    private final ApplicationRepository applications;
+    private final ApplicationAccountRepository accounts;
+    private final ApplicationPasswordCredentialRepository credentials;
+    private final ApplicationAccountAuthMethodRepository authMethods;
+    private final IdentityChallengeRepository challenges;
+    private final ChallengeTokenService tokens;
+    private final PasswordResetEmailService mail;
+    private final PasswordEncoder passwordEncoder;
+    private final SecurityAuditService audit;
+    private final AccountLoginRateLimiter rateLimiter;
+    private final Duration resetTtl;
+    private final int lockThreshold;
+    private final Duration baseLockDuration;
+
+    public ApplicationPasswordService(
+            IdentityUserRepository users,
+            ApplicationRepository applications,
+            ApplicationAccountRepository accounts,
+            ApplicationPasswordCredentialRepository credentials,
+            ApplicationAccountAuthMethodRepository authMethods,
+            IdentityChallengeRepository challenges,
+            ChallengeTokenService tokens,
+            PasswordResetEmailService mail,
+            PasswordEncoder passwordEncoder,
+            SecurityAuditService audit,
+            AccountLoginRateLimiter rateLimiter,
+            @Value("${identity.password.reset-ttl:PT15M}") Duration resetTtl,
+            @Value("${identity.password.lock-threshold:5}") int lockThreshold,
+            @Value("${identity.password.base-lock-duration:PT1M}") Duration baseLockDuration) {
+        this.users = users;
+        this.applications = applications;
+        this.accounts = accounts;
+        this.credentials = credentials;
+        this.authMethods = authMethods;
+        this.challenges = challenges;
+        this.tokens = tokens;
+        this.mail = mail;
+        this.passwordEncoder = passwordEncoder;
+        this.audit = audit;
+        this.rateLimiter = rateLimiter;
+        this.resetTtl = resetTtl;
+        this.lockThreshold = lockThreshold;
+        this.baseLockDuration = baseLockDuration;
+    }
+
+    @Transactional
+    public void requestReset(String email, String applicationCode) {
+        if (email == null || email.isBlank() || !email.equals(email.trim())
+                || applicationCode == null || applicationCode.isBlank()) {
+            return;
+        }
+        IdentityUser user = users.findByEmailIgnoreCase(email).orElse(null);
+        Application application = applications.findByCode(applicationCode).orElse(null);
+        if (user == null || application == null || user.getStatus() != EntityStatus.ACTIVE
+                || application.getStatus() != EntityStatus.ACTIVE) {
+            return;
+        }
+        ApplicationAccount account = accounts.findByIdentityUserIdAndApplicationId(user.getId(), application.getId())
+                .orElse(null);
+        if (account == null || account.getStatus() != ApplicationAccountStatus.ACTIVE) {
+            return;
+        }
+
+        Instant now = Instant.now();
+        challenges.findByIdentityUserIdAndApplicationAccountIdAndPurposeAndStatus(
+                        user.getId(), account.getId(), ChallengePurpose.PASSWORD_RESET,
+                        com.savannah.identity.domain.ChallengeStatus.ACTIVE)
+                .forEach(previous -> previous.revoke(now));
+
+        String rawToken = tokens.createToken();
+        IdentityChallenge challenge = new IdentityChallenge(
+                user.getId(), account.getId(), ChallengePurpose.PASSWORD_RESET,
+                user.getEmail(), tokens.hash(rawToken), now.plus(resetTtl));
+        challenges.save(challenge);
+        mail.send(user.getEmail(), rawToken);
+        audit.recordSystem(AuditEventType.PASSWORD_RESET_REQUESTED, AuditOutcome.SUCCESS,
+                user.getId(), account.getId(), application.getId(), "password-reset-requested");
+    }
+
+    @Transactional
+    public boolean completeReset(String rawToken, String newPassword) {
+        if (rawToken == null || rawToken.isBlank() || !validPassword(newPassword)) return false;
+        Instant now = Instant.now();
+        IdentityChallenge challenge = challenges.findByTokenHash(tokens.hash(rawToken)).orElse(null);
+        if (challenge == null || challenge.getPurpose() != ChallengePurpose.PASSWORD_RESET
+                || !challenge.isRedeemable(now)) {
+            return false;
+        }
+        ApplicationAccount account = accounts.findById(challenge.getApplicationAccountId()).orElse(null);
+        IdentityUser user = users.findById(challenge.getIdentityUserId()).orElse(null);
+        if (account == null || user == null
+                || account.getStatus() != ApplicationAccountStatus.ACTIVE
+                || user.getStatus() != EntityStatus.ACTIVE) {
+            return false;
+        }
+        replaceCredential(account, passwordEncoder.encode(newPassword), now);
+        challenge.consume(now);
+        authMethods.findByApplicationAccountIdAndMethodType(account.getId(), "PASSWORD")
+                .ifPresent(method -> {
+                    method.activate();
+                    authMethods.save(method);
+                });
+        account.resetFailedLogins();
+        accounts.save(account);
+        audit.recordSystem(AuditEventType.PASSWORD_RESET_COMPLETED, AuditOutcome.SUCCESS,
+                user.getId(), account.getId(), account.getApplicationId(), "password-reset-completed");
+        return true;
+    }
+
+    @Transactional
+    public void changePassword(
+            String authenticatedEmail,
+            UUID applicationAccountId,
+            String currentPassword,
+            String newPassword) {
+        if (!validPassword(newPassword)) throw new IllegalArgumentException("New password is invalid");
+        IdentityUser user = users.findByEmailIgnoreCase(authenticatedEmail)
+                .orElseThrow(() -> new BadCredentialsException("Authentication required"));
+        ApplicationAccount account = accounts.findById(applicationAccountId)
+                .filter(candidate -> candidate.getIdentityUserId().equals(user.getId()))
+                .filter(candidate -> candidate.getStatus() == ApplicationAccountStatus.ACTIVE)
+                .orElseThrow(() -> new BadCredentialsException("Application account is unavailable"));
+        ApplicationPasswordCredential current = credentials.findAll().stream()
+                .filter(credential -> credential.getApplicationAccountId().equals(account.getId()))
+                .findFirst().orElseThrow(() -> new BadCredentialsException("Password is not configured"));
+        if (!passwordEncoder.matches(currentPassword, current.getPasswordHash())) {
+            throw new BadCredentialsException("Current password is incorrect");
+        }
+        replaceCredential(account, passwordEncoder.encode(newPassword), Instant.now());
+        audit.recordSystem(AuditEventType.PASSWORD_CHANGED, AuditOutcome.SUCCESS,
+                user.getId(), account.getId(), account.getApplicationId(), "password-changed");
+    }
+
+    @Transactional
+    public boolean authenticate(String email, String applicationCode, String rawPassword, String sourceIp) {
+        IdentityUser user = users.findByEmailIgnoreCase(email).orElse(null);
+        Application application = applications.findByCode(applicationCode).orElse(null);
+        if (user == null || application == null || user.getStatus() != EntityStatus.ACTIVE
+                || application.getStatus() != EntityStatus.ACTIVE) {
+            throw new BadCredentialsException("Invalid credentials");
+        }
+        ApplicationAccount account = accounts.findByIdentityUserIdAndApplicationId(user.getId(), application.getId())
+                .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
+        if (account.getStatus() != ApplicationAccountStatus.ACTIVE) {
+            throw new BadCredentialsException("Invalid credentials");
+        }
+        Instant now = Instant.now();
+        if (account.isTemporarilyLocked(now)) {
+            audit.recordSystem(AuditEventType.LOGIN_FAILURE, AuditOutcome.DENIED,
+                    user.getId(), account.getId(), application.getId(), "temporary-account-lock");
+            throw new BadCredentialsException("Invalid credentials");
+        }
+        if (!rateLimiter.allow(account.getId(), sourceIp == null ? "unknown" : sourceIp)) {
+            throw new BadCredentialsException("Too many authentication attempts");
+        }
+
+        ApplicationPasswordCredential credential = credentials.findAll().stream()
+                .filter(candidate -> candidate.getApplicationAccountId().equals(account.getId()))
+                .findFirst().orElse(null);
+        boolean valid = credential != null && passwordEncoder.matches(rawPassword, credential.getPasswordHash());
+        if (!valid) {
+            int failedAttempts = account.getFailedLoginAttempts() + 1;
+            Duration lockDuration = progressiveLockDuration(failedAttempts);
+            Instant lockUntil = failedAttempts >= lockThreshold ? now.plus(lockDuration) : null;
+            account.recordFailedLogin(now, lockUntil);
+            accounts.save(account);
+            audit.recordSystem(AuditEventType.LOGIN_FAILURE,
+                    lockUntil == null ? AuditOutcome.FAILURE : AuditOutcome.DENIED,
+                    user.getId(), account.getId(), application.getId(),
+                    lockUntil == null ? "invalid-password" : "temporary-lockout");
+            if (lockUntil != null) {
+                audit.recordSystem(AuditEventType.ACCOUNT_LOCKED, AuditOutcome.SUCCESS,
+                        user.getId(), account.getId(), application.getId(), "temporary-account-lockout");
+            }
+            throw new BadCredentialsException("Invalid credentials");
+        }
+
+        account.resetFailedLogins();
+        accounts.save(account);
+        audit.recordSystem(AuditEventType.LOGIN_SUCCESS, AuditOutcome.SUCCESS,
+                user.getId(), account.getId(), application.getId(), "password-authentication-success");
+        return true;
+    }
+
+    private void replaceCredential(ApplicationAccount account, String encodedPassword, Instant now) {
+        credentials.findAll().stream()
+                .filter(credential -> credential.getApplicationAccountId().equals(account.getId()))
+                .findFirst()
+                .ifPresent(credentials::delete);
+        credentials.save(new ApplicationPasswordCredential(account.getId(), encodedPassword, now));
+    }
+
+    private Duration progressiveLockDuration(int failedAttempts) {
+        int exponent = Math.min(4, Math.max(0, failedAttempts - lockThreshold));
+        Duration requested = baseLockDuration.multipliedBy(1L << exponent);
+        Duration maximum = Duration.ofMinutes(15);
+        return requested.compareTo(maximum) > 0 ? maximum : requested;
+    }
+
+    private boolean validPassword(String password) {
+        return password != null && password.length() >= 12 && password.length() <= 128;
+    }
+}
