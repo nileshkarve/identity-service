@@ -27,5 +27,12 @@ public class IdentityUser extends BaseEntity {
         this.displayName=displayName; this.preferredLanguage=preferredLanguage; this.mobileNumber=mobileNumber;
     }
     public void verifyEmail(Instant at) { this.emailVerifiedAt=at; }
+    public void changeEmail(String value, Instant at) {
+        if(value==null || value.isBlank() || !value.equals(value.trim())
+                || !value.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))
+            throw new IllegalArgumentException("Email must be valid and contain no surrounding whitespace");
+        this.email=value;
+        this.emailVerifiedAt=at;
+    }
     public void changeStatus(EntityStatus value) { this.status=value; }
 }

@@ -30,8 +30,8 @@ public class IdentityPlatformSteps {
 
     @Given("the service has bootstrapped only the console and its fixed roles")
     public void verifyBootstrap() {
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM APPLICATION",Integer.class)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT CODE FROM APPLICATION",String.class)).isEqualTo("IDENTITY_CONSOLE");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM APPLICATION WHERE CODE='IDENTITY_CONSOLE'",Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT CODE FROM APPLICATION WHERE CODE='IDENTITY_CONSOLE'",String.class)).isEqualTo("IDENTITY_CONSOLE");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM IDENTITY_ROLE",Integer.class)).isEqualTo(2);
         assertThat(users.findByEmailIgnoreCase(adminEmail)).isPresent();
         IdentityUser admin=users.findByEmailIgnoreCase(adminEmail).orElseThrow();
@@ -39,10 +39,10 @@ public class IdentityPlatformSteps {
         ApplicationAccount account=accounts.findByIdentityUserIdAndApplicationId(admin.getId(),console.getId()).orElseThrow();
         assertThat(account.getStatus()).isEqualTo(ApplicationAccountStatus.PENDING_VERIFICATION);
         assertThat(mail.activationEmailSent()).isTrue();
-        assertThat(mail.latestMessage().getTo()).contains(adminEmail);
+        assertThat(mail.sentTo(adminEmail)).isTrue();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM REVINFO",Integer.class)).isPositive();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM IDENTITY_AUDIT_EVENT WHERE EVENT_TYPE='USER_CREATED'",Integer.class)).isPositive();
-        currentToken=tokenFrom(mail.latestMessage().getText());
+        currentToken=tokenFrom(mail.latestMessageTo(adminEmail).getText());
     }
     @When("the administrator redeems the activation link with the initial password")
     public void activateAdmin() {

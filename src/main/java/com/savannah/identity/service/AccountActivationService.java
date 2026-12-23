@@ -38,7 +38,7 @@ public class AccountActivationService {
         if(rawToken==null || rawToken.isBlank() || newPassword==null || newPassword.length()<12 || newPassword.length()>128)
             throw new IllegalArgumentException("Activation token and a valid new password are required");
         Instant now=Instant.now(clock);
-        IdentityChallenge challenge=challenges.findByTokenHash(tokens.hash(rawToken))
+        IdentityChallenge challenge=challenges.findByTokenHashForUpdate(tokens.hash(rawToken))
             .orElseThrow(()->new IllegalArgumentException("Activation link is invalid or has expired"));
         if(challenge.getPurpose()!=ChallengePurpose.ACCOUNT_ACTIVATION || !challenge.isRedeemable(now))
             throw new IllegalArgumentException("Activation link is invalid or has expired");

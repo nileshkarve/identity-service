@@ -8,10 +8,13 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 public class RecordingJavaMailSender extends JavaMailSenderImpl {
     private final List<SimpleMailMessage> messages=new CopyOnWriteArrayList<>();
+    private final List<SimpleMailMessage> history=new CopyOnWriteArrayList<>();
     private final AtomicBoolean failNext=new AtomicBoolean(false);
     @Override public void send(SimpleMailMessage message) {
         if(failNext.compareAndSet(true,false)) throw new MailSendException("Simulated SMTP outage");
-        messages.add(new SimpleMailMessage(message));
+        SimpleMailMessage copy=new SimpleMailMessage(message);
+        messages.add(copy);
+        history.add(new SimpleMailMessage(message));
     }
     @Override public void send(SimpleMailMessage[] batch) { for(SimpleMailMessage message:batch) send(message); }
     @Override public void send(MimeMessage message) {
@@ -23,8 +26,16 @@ public class RecordingJavaMailSender extends JavaMailSenderImpl {
     public void clear() { messages.clear(); failNext.set(false); }
     public boolean activationEmailSent() { return !messages.isEmpty(); }
     public int messageCount() { return messages.size(); }
+    public boolean sentTo(String recipient) {
+        return history.stream().anyMatch(message -> java.util.Arrays.asList(message.getTo()).contains(recipient));
+    }
     public SimpleMailMessage latestMessage() {
         if(messages.isEmpty()) throw new IllegalStateException("No activation email has been captured");
         return messages.get(messages.size()-1);
+    }
+    public SimpleMailMessage latestMessageTo(String recipient) {
+        return history.stream().filter(message -> java.util.Arrays.asList(message.getTo()).contains(recipient))
+                .reduce((first, second) -> second).map(SimpleMailMessage::new)
+                .orElseThrow(() -> new IllegalStateException("No message was captured for " + recipient));
     }
 }

@@ -56,6 +56,43 @@ public class ExternalIdentity extends BaseEntity {
     @Column(name = "UNLINKED_AT")
     private Instant unlinkedAt;
 
+    public ExternalIdentity(UUID identityUserId, String issuer, String subject) {
+        this.identityUserId = identityUserId;
+        this.issuer = issuer;
+        this.subject = subject;
+        this.status = EntityStatus.ACTIVE;
+        this.emailVerified = false;
+        this.linkedAt = Instant.now();
+        this.issuerSubjectHash = ExternalIdentityKeyHasher.hash(issuer, subject);
+    }
+
+    public ExternalIdentity(UUID identityUserId, String issuer, String subject, String providerEmail,
+            boolean emailVerified, Instant linkedAt) {
+        this(identityUserId, issuer, subject);
+        this.providerEmail = providerEmail;
+        this.emailVerified = emailVerified;
+        this.linkedAt = linkedAt;
+    }
+
+    public void unlink(Instant now) {
+        if (status == EntityStatus.ACTIVE) {
+            status = EntityStatus.DISABLED;
+            unlinkedAt = now;
+        }
+    }
+
+    public void relink(UUID userId, Instant now) {
+        if (!identityUserId.equals(userId)) {
+            throw new IllegalArgumentException("Provider subject cannot be transferred to another identity");
+        }
+        if (status != EntityStatus.DISABLED) {
+            throw new IllegalStateException("Only a disabled provider identity can be relinked");
+        }
+        status = EntityStatus.ACTIVE;
+        linkedAt = now;
+        unlinkedAt = null;
+    }
+
     /**
      * Returns a defensive copy because byte arrays are mutable.
      */
