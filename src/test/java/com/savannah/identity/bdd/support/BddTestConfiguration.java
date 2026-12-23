@@ -4,6 +4,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.mail.javamail.JavaMailSender;
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.common.ConsoleNotifier;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -16,8 +18,12 @@ public class BddTestConfiguration {
 
     @Bean(destroyMethod = "stop")
     WireMockServer googleOidcWireMock() {
-        WireMockServer server = new WireMockServer(9561);
+        WireMockServer server = new WireMockServer(WireMockConfiguration.options()
+                .port(9561)
+                .notifier(new ConsoleNotifier(true)));
         server.start();
+        System.out.println("[WireMock Google OIDC] Started at http://localhost:9561");
+        System.out.println("[WireMock Google OIDC] Stubs: GET /.well-known/openid-configuration, GET /jwks, GET /userinfo, POST /token");
         server.stubFor(get(urlEqualTo("/.well-known/openid-configuration"))
                 .willReturn(okJson(resource("wiremock/google/openid-configuration.json"))));
         server.stubFor(get(urlEqualTo("/jwks"))
