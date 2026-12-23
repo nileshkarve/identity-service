@@ -1,1 +1,9 @@
-databaseChangeLog: []
+databaseChangeLog:
+  - include:
+      file: db/changelog/db.changelog-types.yaml
+  - include:
+      file: db/changelog/001-audit.yaml
+  - include:
+      file: db/changelog/002-core-identity.yaml
+  - include:
+      file: db/changelog/003-challenges.yaml

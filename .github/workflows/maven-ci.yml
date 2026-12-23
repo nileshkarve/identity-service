@@ -34,5 +34,8 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Verify Maven Wrapper distribution
+        run: ./mvnw --version
+
       - name: Build and verify
         run: ./mvnw --batch-mode --no-transfer-progress clean verify

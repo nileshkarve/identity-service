@@ -1,15 +1,29 @@
+server:
+  port: 8081
+  servlet:
+    context-path: /bdd
 spring:
   datasource:
-    url: jdbc:h2:mem:identity_service_test;MODE=MySQL;DB_CLOSE_DELAY=-1
-    username: sa
+    url: jdbc:h2:mem:identity-service-bdd;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: identity-service-bdd
     password:
     driver-class-name: org.h2.Driver
-
   jpa:
     open-in-view: false
+    generate-ddl: false
     hibernate:
-      ddl-auto: none
-
+      ddl-auto: validate
   liquibase:
     enabled: true
     change-log: classpath:db/changelog/db.changelog-master.yaml
+  mail:
+    username: identity-service@localhost.invalid
+identity:
+  db:
+    provider: h2
+  bootstrap:
+    admin-email: bdd-admin@identity.test
+  activation:
+    base-url: http://localhost:8081/bdd/activate
+    token-ttl: PT24H
+    resend-cooldown: PT1S
