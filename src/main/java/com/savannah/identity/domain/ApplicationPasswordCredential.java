@@ -21,4 +21,11 @@ public class ApplicationPasswordCredential extends BaseEntity {
     public ApplicationPasswordCredential(UUID accountId,String hash,Instant changedAt) {
         applicationAccountId=accountId; passwordHash=hash; passwordChangedAt=changedAt; failedAttempts=0;
     }
+    public void changePassword(String hash, Instant changedAt) {
+        passwordHash=hash;
+        passwordChangedAt=changedAt;
+        failedAttempts=0;
+        lastFailedAt=null;
+        lockedUntil=null;
+    }
 }

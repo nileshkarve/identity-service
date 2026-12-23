@@ -23,4 +23,13 @@ public class ActivationEmailService {
         message.setText("Use this one-time link within 24 hours to activate your account and set your password:\n\n"+link+"\n\nIf you did not request this account, you can ignore this message.");
         mailSender.send(message);
     }
+
+    public void sendAccountLink(String recipient,String rawToken) throws MailException {
+        if(from==null || from.isBlank()) throw new IllegalStateException("SMTP_USERNAME must be configured before sending account-link mail");
+        String link=UriComponentsBuilder.fromUriString(baseUrl).queryParam("accountLinkToken",rawToken).build().encode().toUriString();
+        SimpleMailMessage message=new SimpleMailMessage();
+        message.setFrom(from); message.setTo(recipient); message.setSubject("Confirm your external identity link");
+        message.setText("Use this one-time link to confirm the account link request:\n\n"+link+"\n\nIf you did not request this, ignore this message.");
+        mailSender.send(message);
+    }
 }

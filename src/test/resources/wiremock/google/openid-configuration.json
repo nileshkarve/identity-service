@@ -1,0 +1,11 @@
+{
+  "issuer": "http://localhost:9561",
+  "authorization_endpoint": "http://localhost:9561/authorize",
+  "token_endpoint": "http://localhost:9561/token",
+  "userinfo_endpoint": "http://localhost:9561/userinfo",
+  "jwks_uri": "http://localhost:9561/jwks",
+  "response_types_supported": ["code"],
+  "subject_types_supported": ["public"],
+  "id_token_signing_alg_values_supported": ["RS256"],
+  "token_endpoint_auth_methods_supported": ["client_secret_basic"]
+}

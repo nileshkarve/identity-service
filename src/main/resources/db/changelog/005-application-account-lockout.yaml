@@ -22,3 +22,15 @@ databaseChangeLog:
             columns:
               - column:
                   name: LOCKED_UNTIL
+        - addColumn:
+            tableName: APPLICATION_ACCOUNT_AUDIT
+            columns:
+              - column:
+                  name: FAILED_LOGIN_ATTEMPTS
+                  type: ${INT}
+              - column:
+                  name: LAST_FAILED_LOGIN_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: LOCKED_UNTIL
+                  type: ${TIMESTAMP}

@@ -14,6 +14,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import com.savannah.identity.service.IdempotencyConflictException;
 @RestControllerAdvice
 public class ApiExceptionHandler {
     private final MessageSource messages; private final Clock clock;
@@ -24,6 +25,10 @@ public class ApiExceptionHandler {
     }
     @ExceptionHandler(IllegalStateException.class)
     ResponseEntity<ProblemDetail> conflict(IllegalStateException ex,HttpServletRequest request) {
+        return problem(HttpStatus.CONFLICT,"error.generic",ex.getMessage(),request);
+    }
+    @ExceptionHandler(IdempotencyConflictException.class)
+    ResponseEntity<ProblemDetail> idempotencyConflict(IdempotencyConflictException ex,HttpServletRequest request) {
         return problem(HttpStatus.CONFLICT,"error.generic",ex.getMessage(),request);
     }
     @ExceptionHandler({MethodArgumentNotValidException.class,HttpMessageNotReadableException.class})

@@ -28,7 +28,8 @@ public class IdempotencySteps {
         applicationId = UUID.randomUUID();
         clientId = "bdd-client-" + UUID.randomUUID();
         key = UUID.randomUUID().toString();
-        fingerprint = new byte[] { 1, 2, 3, 4 };
+        fingerprint = new byte[32];
+        java.util.Arrays.fill(fingerprint, (byte) 1);
         replay = null;
         conflictObserved = false;
     }

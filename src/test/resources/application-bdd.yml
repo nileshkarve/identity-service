@@ -18,7 +18,30 @@ spring:
     change-log: classpath:db/changelog/db.changelog-master.yaml
   mail:
     username: identity-service@localhost.invalid
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: identity-google-local
+            client-secret: bdd-google-secret
+            client-authentication-method: client_secret_basic
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+            scope: openid,profile,email
+        provider:
+          google:
+            authorization-uri: http://localhost:9561/authorize
+            token-uri: http://localhost:9561/token
+            user-info-uri: http://localhost:9561/userinfo
+            user-name-attribute: sub
+            jwk-set-uri: http://localhost:9561/jwks
 identity:
+  oidc:
+    google:
+      expected-issuer: http://localhost:9561
+  idempotency:
+    hmac-key: bdd-local-key-that-is-longer-than-32-characters
   db:
     provider: h2
   bootstrap:

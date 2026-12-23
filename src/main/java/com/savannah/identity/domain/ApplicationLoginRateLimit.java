@@ -12,6 +12,8 @@ import org.hibernate.envers.AuditOverride;
 import org.hibernate.envers.AuditTable;
 import org.hibernate.envers.Audited;
 import org.hibernate.envers.NotAudited;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "APPLICATION_LOGIN_RATE_LIMIT")
@@ -26,6 +28,7 @@ public class ApplicationLoginRateLimit extends BaseEntity {
     private UUID applicationAccountId;
 
     @NotAudited
+    @JdbcTypeCode(SqlTypes.BINARY)
     @Column(name = "SOURCE_IP_HASH", nullable = false)
     private byte[] sourceIpHash;
 

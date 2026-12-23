@@ -15,7 +15,7 @@ public class ApplicationController {
     @GetMapping public ApiResponse<java.util.List<ApplicationView>> list() { return responses.create("success.application.listed",applications.list().stream().map(this::view).toList()); }
     @PostMapping public ApiResponse<ApplicationView> create(@Valid @RequestBody CreateApplicationRequest request) { return responses.create("success.application.created",view(applications.create(request.code(),request.name()))); }
     @PatchMapping("/{code}") public ApiResponse<ApplicationView> update(@PathVariable String code,@Valid @RequestBody UpdateApplicationRequest request) {
-        return responses.create("success.application.updated",view(applications.update(code,request.name(),request.status())));
+        return responses.create("success.application.updated",view(applications.update(code,request.name(),request.status(),request.googleOidcEnabled())));
     }
     @GetMapping("/{code}/oauth-clients") public ApiResponse<java.util.List<ClientView>> clients(@PathVariable String code) {
         return responses.create("success.application.listed",applications.listClients(code).stream().map(this::clientView).toList());
@@ -27,12 +27,12 @@ public class ApplicationController {
             @PathVariable String code,@PathVariable String clientId,@Valid @RequestBody UpdateClientRequest request) {
         return responses.create("success.client.created",clientView(applications.updateClient(code,clientId,request.clientType(),request.allowedScopes(),request.status())));
     }
-    private ApplicationView view(Application app) { return new ApplicationView(app.getId(),app.getCode(),app.getName(),app.getStatus()); }
+    private ApplicationView view(Application app) { return new ApplicationView(app.getId(),app.getCode(),app.getName(),app.getStatus(),app.isGoogleOidcEnabled()); }
     private ClientView clientView(ApplicationOauthClient client) { return new ClientView(client.getId(),client.getClientId(),client.getClientType(),client.getAllowedScopes(),client.getStatus()); }
     public record CreateApplicationRequest(@NotBlank @Pattern(regexp="[A-Za-z][A-Za-z0-9_]{1,63}") String code,@NotBlank String name) {}
-    public record UpdateApplicationRequest(@NotBlank String name,EntityStatus status) {}
+    public record UpdateApplicationRequest(@NotBlank String name,EntityStatus status,Boolean googleOidcEnabled) {}
     public record CreateClientRequest(@NotBlank String clientId,@NotBlank String clientType,String allowedScopes) {}
     public record UpdateClientRequest(@NotBlank String clientType,String allowedScopes,EntityStatus status) {}
-    public record ApplicationView(UUID id,String code,String name,EntityStatus status) {}
+    public record ApplicationView(UUID id,String code,String name,EntityStatus status,boolean googleOidcEnabled) {}
     public record ClientView(UUID id,String clientId,String clientType,String allowedScopes,EntityStatus status) {}
 }

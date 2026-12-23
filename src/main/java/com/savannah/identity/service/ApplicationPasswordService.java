@@ -111,11 +111,16 @@ public class ApplicationPasswordService {
 
     @Transactional
     public boolean completeReset(String rawToken, String newPassword) {
-        if (rawToken == null || rawToken.isBlank() || !validPassword(newPassword)) return false;
+        if (rawToken == null || rawToken.isBlank()) return false;
         Instant now = Instant.now();
-        IdentityChallenge challenge = challenges.findByTokenHash(tokens.hash(rawToken)).orElse(null);
-        if (challenge == null || challenge.getPurpose() != ChallengePurpose.PASSWORD_RESET
-                || !challenge.isRedeemable(now)) {
+        IdentityChallenge challenge = challenges.findByTokenHashForUpdate(tokens.hash(rawToken)).orElse(null);
+        if (challenge == null || challenge.getPurpose() != ChallengePurpose.PASSWORD_RESET) {
+            return false;
+        }
+        challenge.expireIfNeeded(now);
+        if (!challenge.isRedeemable(now)) return false;
+        if (!validPassword(newPassword)) {
+            challenge.recordFailedAttempt(now);
             return false;
         }
         ApplicationAccount account = accounts.findById(challenge.getApplicationAccountId()).orElse(null);
@@ -215,11 +220,13 @@ public class ApplicationPasswordService {
     }
 
     private void replaceCredential(ApplicationAccount account, String encodedPassword, Instant now) {
-        credentials.findAll().stream()
-                .filter(credential -> credential.getApplicationAccountId().equals(account.getId()))
-                .findFirst()
-                .ifPresent(credentials::delete);
-        credentials.save(new ApplicationPasswordCredential(account.getId(), encodedPassword, now));
+        ApplicationPasswordCredential current=credentials.findByApplicationAccountId(account.getId()).orElse(null);
+        if(current==null) {
+            credentials.save(new ApplicationPasswordCredential(account.getId(),encodedPassword,now));
+        } else {
+            current.changePassword(encodedPassword,now);
+            credentials.save(current);
+        }
     }
 
     private Duration progressiveLockDuration(int failedAttempts) {

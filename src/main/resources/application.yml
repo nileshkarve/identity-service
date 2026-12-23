@@ -35,6 +35,11 @@ server:
     include-stacktrace: never
 
 identity:
+  idempotency:
+    hmac-key: ${IDENTITY_IDEMPOTENCY_HMAC_KEY:}
+  oidc:
+    google:
+      expected-issuer: ${GOOGLE_OIDC_ISSUER:https://accounts.google.com}
   bootstrap:
     admin-email: ${IDENTITY_SERVICE_ADMIN_EMAIL:}
   activation:

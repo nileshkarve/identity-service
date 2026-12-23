@@ -15,6 +15,8 @@ import org.hibernate.envers.AuditOverride;
 import org.hibernate.envers.AuditTable;
 import org.hibernate.envers.Audited;
 import org.hibernate.envers.NotAudited;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "IDEMPOTENCY_RECORD")
@@ -38,6 +40,7 @@ public class IdempotencyRecord extends BaseEntity {
     private String idempotencyKey;
 
     @NotAudited
+    @JdbcTypeCode(SqlTypes.BINARY)
     @Column(name = "REQUEST_HASH", nullable = false)
     private byte[] requestHash;
 
@@ -51,7 +54,7 @@ public class IdempotencyRecord extends BaseEntity {
     @Column(name = "RESPONSE_STATUS")
     private Integer responseStatus;
 
-    @Column(name = "RESPONSE_BODY")
+    @Column(name = "RESPONSE_BODY", length = 4000)
     private String responseBody;
 
     @Column(name = "COMPLETED_AT")

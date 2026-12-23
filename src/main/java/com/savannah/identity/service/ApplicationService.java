@@ -23,6 +23,11 @@ public class ApplicationService {
         if(name==null || name.isBlank()) throw new IllegalArgumentException("Application name is required");
         app.update(name.trim(),status==null?app.getStatus():status); return app;
     }
+    @Transactional public Application update(String code,String name,EntityStatus status,Boolean googleOidcEnabled) {
+        Application application=update(code,name,status);
+        if(googleOidcEnabled!=null) application.setGoogleOidcEnabled(googleOidcEnabled);
+        return application;
+    }
     @Transactional public ApplicationOauthClient createClient(String code,String clientId,String clientType,String scopes) {
         Application app=applications.findByCode(code).orElseThrow(()->new IllegalArgumentException("Application not found"));
         if(clientId==null || clientId.isBlank() || clientType==null || clientType.isBlank()) throw new IllegalArgumentException("Client identifier and type are required");
