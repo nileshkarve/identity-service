@@ -1,0 +1,54 @@
+databaseChangeLog:
+  - property: { name: VARCHAR_32, value: "VARCHAR(32)" }
+  - property: { name: VARCHAR_50, value: "VARCHAR(50)" }
+  - property: { name: VARCHAR_64, value: "VARCHAR(64)" }
+  - property: { name: VARCHAR_160, value: "VARCHAR(160)" }
+  - property: { name: VARCHAR_255, value: "VARCHAR(255)" }
+  - property: { name: VARCHAR_320, value: "VARCHAR(320)" }
+  - property: { name: VARCHAR_2000, value: "VARCHAR(2000)" }
+  - property: { name: VARCHAR_4000, value: "VARCHAR(4000)" }
+  - property: { name: MOBILE_NUMBER, value: "VARCHAR(16)" }
+  - property: { name: AUDIT_ACTOR_TYPE, value: "VARCHAR(32)" }
+  - property: { name: AUDIT_ACTOR_REFERENCE, value: "VARCHAR(255)" }
+  - property: { name: PASSWORD_HASH, value: "VARCHAR(255)" }
+  - property: { name: INT, value: "INT" }
+  - property: { name: LONG, value: "BIGINT" }
+  - property: { name: TINYINT, value: "TINYINT" }
+  - property: { name: DECIMAL_19_4, value: "DECIMAL(19,4)" }
+  - property: { name: DATE, value: "DATE" }
+  - property: { name: UUID, value: "BINARY(16)", dbms: "mysql" }
+  - property: { name: UUID, value: "UUID", dbms: "postgresql,h2" }
+  - property: { name: UUID, value: "UNIQUEIDENTIFIER", dbms: "mssql" }
+  - property: { name: UUID, value: "RAW(16)", dbms: "oracle" }
+  - property: { name: BOOLEAN, value: "BOOLEAN", dbms: "mysql,h2,postgresql" }
+  - property: { name: BOOLEAN, value: "BIT", dbms: "mssql" }
+  - property: { name: BOOLEAN, value: "NUMBER(1)", dbms: "oracle" }
+  - property: { name: BOOLEAN_TRUE, value: "TRUE", dbms: "mysql,h2,postgresql" }
+  - property: { name: BOOLEAN_TRUE, value: "1", dbms: "mssql,oracle" }
+  - property: { name: BOOLEAN_FALSE, value: "FALSE", dbms: "mysql,h2,postgresql" }
+  - property: { name: BOOLEAN_FALSE, value: "0", dbms: "mssql,oracle" }
+  - property: { name: TIMESTAMP, value: "DATETIME(6)", dbms: "mysql" }
+  - property: { name: TIMESTAMP, value: "TIMESTAMP(6) WITH TIME ZONE", dbms: "h2,postgresql" }
+  - property: { name: TIMESTAMP, value: "DATETIMEOFFSET(6)", dbms: "mssql" }
+  - property: { name: TIMESTAMP, value: "TIMESTAMP(6) WITH TIME ZONE", dbms: "oracle" }
+  - property: { name: HASH_SHA256, value: "BINARY(32)", dbms: "mysql,h2" }
+  - property: { name: HASH_SHA256, value: "BYTEA", dbms: "postgresql" }
+  - property: { name: HASH_SHA256, value: "VARBINARY(32)", dbms: "mssql" }
+  - property: { name: HASH_SHA256, value: "RAW(32)", dbms: "oracle" }
+  - property: { name: JSON, value: "JSON", dbms: "mysql,h2" }
+  - property: { name: JSON, value: "JSONB", dbms: "postgresql" }
+  - property: { name: JSON, value: "NVARCHAR(MAX)", dbms: "mssql" }
+  - property: { name: JSON, value: "CLOB", dbms: "oracle" }
+  - property: { name: TEXT, value: "TEXT", dbms: "mysql,postgresql" }
+  - property: { name: TEXT, value: "CLOB", dbms: "h2,oracle" }
+  - property: { name: TEXT, value: "NVARCHAR(MAX)", dbms: "mssql" }
+  - property: { name: EMAIL_ADDRESS, value: "VARCHAR(320) COLLATE utf8mb4_0900_as_ci", dbms: "mysql" }
+  - property: { name: EMAIL_ADDRESS, value: "VARCHAR_IGNORECASE(320)", dbms: "h2" }
+  - property: { name: EMAIL_ADDRESS, value: "VARCHAR(320)", dbms: "postgresql,oracle" }
+  - property: { name: EMAIL_ADDRESS, value: "NVARCHAR(320) COLLATE Latin1_General_100_CI_AS", dbms: "mssql" }
+  - property: { name: OIDC_IDENTIFIER, value: "VARCHAR(2000) COLLATE utf8mb4_bin", dbms: "mysql" }
+  - property: { name: OIDC_IDENTIFIER, value: "VARCHAR(2000)", dbms: "h2,postgresql,oracle" }
+  - property: { name: OIDC_IDENTIFIER, value: "NVARCHAR(2000) COLLATE Latin1_General_100_BIN2", dbms: "mssql" }
+  - property: { name: OIDC_SUBJECT, value: "VARCHAR(255) COLLATE utf8mb4_bin", dbms: "mysql" }
+  - property: { name: OIDC_SUBJECT, value: "VARCHAR(255)", dbms: "h2,postgresql,oracle" }
+  - property: { name: OIDC_SUBJECT, value: "NVARCHAR(255) COLLATE Latin1_General_100_BIN2", dbms: "mssql" }
