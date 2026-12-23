@@ -10,11 +10,4 @@ databaseChangeLog:
   - include:
       file: db/changelog/004-idempotency.yaml
   - include:
-      file: 005-application-account-lockout.yaml
-      relativeToChangelogFile: true
-  - include:
-      file: 007-application-login-rate-limit.yaml
-      relativeToChangelogFile: true
-  - include:
-      file: 008-google-application-policy.yaml
-      relativeToChangelogFile: true
+      file: db/changelog/005-application-login-rate-limit.yaml

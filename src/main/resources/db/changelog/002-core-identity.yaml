@@ -45,12 +45,6 @@ databaseChangeLog:
             tableName: IDENTITY_USER
             columnNames: EMAIL
             constraintName: UK_IDENTITY_USER_EMAIL
-        - createIndex:
-            tableName: IDENTITY_USER
-            indexName: IDX_IDENTITY_USER_STATUS
-            columns:
-              - column:
-                  name: STATUS
 
   - changeSet:
       id: 011-identity-role
@@ -114,6 +108,11 @@ databaseChangeLog:
             tableName: IDENTITY_USER_ROLE
             columnNames: IDENTITY_USER_ID, IDENTITY_ROLE_ID
             constraintName: UK_IDENTITY_USER_ROLE
+        - createIndex:
+            tableName: IDENTITY_USER_ROLE
+            indexName: IDX_IDENTITY_USER_ROLE_ROLE
+            columns:
+              - column: { name: IDENTITY_ROLE_ID }
         - addForeignKeyConstraint:
             baseTableName: IDENTITY_USER_ROLE
             baseColumnNames: IDENTITY_USER_ID
@@ -154,6 +153,12 @@ databaseChangeLog:
                   name: NAME
                   type: ${VARCHAR_160}
                   constraints: { nullable: false }
+              - column:
+                  name: GOOGLE_OIDC_ENABLED
+                  type: ${BOOLEAN}
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
               - column:
                   name: STATUS
                   type: ${VARCHAR_50}
@@ -204,6 +209,16 @@ databaseChangeLog:
               - column:
                   name: ACTIVATED_AT
                   type: ${TIMESTAMP}
+              - column:
+                  name: FAILED_LOGIN_ATTEMPTS
+                  type: ${INT}
+                  defaultValueNumeric: 0
+              - column:
+                  name: LAST_FAILED_LOGIN_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: LOCKED_UNTIL
+                  type: ${TIMESTAMP}
         - addPrimaryKey:
             tableName: APPLICATION_ACCOUNT
             columnNames: ID
@@ -211,11 +226,12 @@ databaseChangeLog:
         - addUniqueConstraint:
             tableName: APPLICATION_ACCOUNT
             columnNames: IDENTITY_USER_ID, APPLICATION_ID
-            constraintName: UK_APPLICATION_ACCOUNT_USER_APP
-        - addUniqueConstraint:
+            constraintName: UK_APP_ACCT_USER_APP
+        - createIndex:
             tableName: APPLICATION_ACCOUNT
-            columnNames: ID, APPLICATION_ID
-            constraintName: UK_APPLICATION_ACCOUNT_ID_APP
+            indexName: IDX_APP_ACCT_APPLICATION
+            columns:
+              - column: { name: APPLICATION_ID }
         - addForeignKeyConstraint:
             baseTableName: APPLICATION_ACCOUNT
             baseColumnNames: IDENTITY_USER_ID
@@ -227,19 +243,19 @@ databaseChangeLog:
             baseColumnNames: APPLICATION_ID
             referencedTableName: APPLICATION
             referencedColumnNames: ID
-            constraintName: FK_APPLICATION_ACCOUNT_APPLICATION
+            constraintName: FK_APP_ACCT_APPLICATION
 
   - changeSet:
       id: 015-application-account-auth-method
       author: identity-platform
       changes:
         - createTable:
-            tableName: APPLICATION_ACCOUNT_AUTH_METHOD
+            tableName: APP_ACCOUNT_AUTH_METHOD
             columns:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { primaryKey: true, primaryKeyName: PK_APPLICATION_ACCOUNT_AUTH_METHOD, nullable: false }
+                  constraints: { primaryKey: true, primaryKeyName: PK_APP_ACCT_AUTH_METHOD, nullable: false }
               - column:
                   name: CREATED_AT
                   type: ${TIMESTAMP}
@@ -261,11 +277,11 @@ databaseChangeLog:
                   type: ${VARCHAR_50}
                   constraints: { nullable: false }
         - addUniqueConstraint:
-            tableName: APPLICATION_ACCOUNT_AUTH_METHOD
+            tableName: APP_ACCOUNT_AUTH_METHOD
             columnNames: APPLICATION_ACCOUNT_ID, METHOD_TYPE
-            constraintName: UK_APPLICATION_ACCOUNT_AUTH_METHOD
+            constraintName: UK_APP_ACCT_AUTH_METHOD
         - addForeignKeyConstraint:
-            baseTableName: APPLICATION_ACCOUNT_AUTH_METHOD
+            baseTableName: APP_ACCOUNT_AUTH_METHOD
             baseColumnNames: APPLICATION_ACCOUNT_ID
             referencedTableName: APPLICATION_ACCOUNT
             referencedColumnNames: ID
@@ -276,12 +292,12 @@ databaseChangeLog:
       author: identity-platform
       changes:
         - createTable:
-            tableName: APPLICATION_PASSWORD_CREDENTIAL
+            tableName: APP_PASSWORD_CREDENTIAL
             columns:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { primaryKey: true, primaryKeyName: PK_APPLICATION_PASSWORD_CREDENTIAL, nullable: false }
+                  constraints: { primaryKey: true, primaryKeyName: PK_APP_PASSWORD_CREDENTIAL, nullable: false }
               - column:
                   name: CREATED_AT
                   type: ${TIMESTAMP}
@@ -317,11 +333,11 @@ databaseChangeLog:
                   type: ${VARCHAR_50}
                   constraints: { nullable: false }
         - addUniqueConstraint:
-            tableName: APPLICATION_PASSWORD_CREDENTIAL
+            tableName: APP_PASSWORD_CREDENTIAL
             columnNames: APPLICATION_ACCOUNT_ID
-            constraintName: UK_APPLICATION_PASSWORD_ACCOUNT
+            constraintName: UK_APP_PASSWORD_ACCOUNT
         - addForeignKeyConstraint:
-            baseTableName: APPLICATION_PASSWORD_CREDENTIAL
+            baseTableName: APP_PASSWORD_CREDENTIAL
             baseColumnNames: APPLICATION_ACCOUNT_ID
             referencedTableName: APPLICATION_ACCOUNT
             referencedColumnNames: ID
@@ -383,6 +399,11 @@ databaseChangeLog:
             tableName: EXTERNAL_IDENTITY
             columnNames: ISSUER_SUBJECT_HASH
             constraintName: UK_EXTERNAL_IDENTITY_KEY_HASH
+        - createIndex:
+            tableName: EXTERNAL_IDENTITY
+            indexName: IDX_EXTERNAL_IDENTITY_USER
+            columns:
+              - column: { name: IDENTITY_USER_ID }
         - addForeignKeyConstraint:
             baseTableName: EXTERNAL_IDENTITY
             baseColumnNames: IDENTITY_USER_ID
@@ -431,13 +452,18 @@ databaseChangeLog:
         - addUniqueConstraint:
             tableName: APPLICATION_OAUTH_CLIENT
             columnNames: CLIENT_ID
-            constraintName: UK_APPLICATION_OAUTH_CLIENT_CLIENT_ID
+            constraintName: UK_APP_OAUTH_CLIENT_ID
+        - createIndex:
+            tableName: APPLICATION_OAUTH_CLIENT
+            indexName: IDX_APP_OAUTH_APPLICATION
+            columns:
+              - column: { name: APPLICATION_ID }
         - addForeignKeyConstraint:
             baseTableName: APPLICATION_OAUTH_CLIENT
             baseColumnNames: APPLICATION_ID
             referencedTableName: APPLICATION
             referencedColumnNames: ID
-            constraintName: FK_APPLICATION_OAUTH_CLIENT_APPLICATION
+            constraintName: FK_APP_OAUTH_APPLICATION
 
   # Envers tables are explicitly owned by Liquibase and use the common _AUDIT suffix.
   - changeSet:
@@ -568,7 +594,7 @@ databaseChangeLog:
             baseColumnNames: REV
             referencedTableName: REVINFO
             referencedColumnNames: REV
-            constraintName: FK_IDENTITY_USER_ROLE_AUDIT_REV
+            constraintName: FK_USER_ROLE_AUD_REV
 
         - createTable:
             tableName: APPLICATION_AUDIT
@@ -596,6 +622,9 @@ databaseChangeLog:
               - column:
                   name: NAME
                   type: ${VARCHAR_160}
+              - column:
+                  name: GOOGLE_OIDC_ENABLED
+                  type: ${BOOLEAN}
               - column:
                   name: STATUS
                   type: ${VARCHAR_50}
@@ -648,6 +677,15 @@ databaseChangeLog:
               - column:
                   name: ACTIVATED_AT
                   type: ${TIMESTAMP}
+              - column:
+                  name: FAILED_LOGIN_ATTEMPTS
+                  type: ${INT}
+              - column:
+                  name: LAST_FAILED_LOGIN_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: LOCKED_UNTIL
+                  type: ${TIMESTAMP}
         - addPrimaryKey:
             tableName: APPLICATION_ACCOUNT_AUDIT
             columnNames: ID, REV
@@ -657,10 +695,10 @@ databaseChangeLog:
             baseColumnNames: REV
             referencedTableName: REVINFO
             referencedColumnNames: REV
-            constraintName: FK_APPLICATION_ACCOUNT_AUDIT_REV
+            constraintName: FK_APP_ACCOUNT_AUD_REV
 
         - createTable:
-            tableName: APPLICATION_ACCOUNT_AUTH_METHOD_AUDIT
+            tableName: APP_ACCOUNT_AUTH_METHOD_AUDIT
             columns:
               - column:
                   name: ID
@@ -689,18 +727,18 @@ databaseChangeLog:
                   name: STATUS
                   type: ${VARCHAR_50}
         - addPrimaryKey:
-            tableName: APPLICATION_ACCOUNT_AUTH_METHOD_AUDIT
+            tableName: APP_ACCOUNT_AUTH_METHOD_AUDIT
             columnNames: ID, REV
-            constraintName: PK_APPLICATION_ACCOUNT_AUTH_METHOD_AUDIT
+            constraintName: PK_APP_ACCT_AUTH_AUD
         - addForeignKeyConstraint:
-            baseTableName: APPLICATION_ACCOUNT_AUTH_METHOD_AUDIT
+            baseTableName: APP_ACCOUNT_AUTH_METHOD_AUDIT
             baseColumnNames: REV
             referencedTableName: REVINFO
             referencedColumnNames: REV
-            constraintName: FK_APPLICATION_ACCOUNT_AUTH_METHOD_AUDIT_REV
+            constraintName: FK_APP_ACCT_AUTH_AUD_REV
 
         - createTable:
-            tableName: APPLICATION_PASSWORD_CREDENTIAL_AUDIT
+            tableName: APP_PASSWORD_CREDENTIAL_AUDIT
             columns:
               - column:
                   name: ID
@@ -738,15 +776,15 @@ databaseChangeLog:
                   name: STATUS
                   type: ${VARCHAR_50}
         - addPrimaryKey:
-            tableName: APPLICATION_PASSWORD_CREDENTIAL_AUDIT
+            tableName: APP_PASSWORD_CREDENTIAL_AUDIT
             columnNames: ID, REV
-            constraintName: PK_APPLICATION_PASSWORD_CREDENTIAL_AUDIT
+            constraintName: PK_APP_PASSWORD_AUD
         - addForeignKeyConstraint:
-            baseTableName: APPLICATION_PASSWORD_CREDENTIAL_AUDIT
+            baseTableName: APP_PASSWORD_CREDENTIAL_AUDIT
             baseColumnNames: REV
             referencedTableName: REVINFO
             referencedColumnNames: REV
-            constraintName: FK_APPLICATION_PASSWORD_CREDENTIAL_AUDIT_REV
+            constraintName: FK_APP_PASSWORD_AUD_REV
 
         - createTable:
             tableName: EXTERNAL_IDENTITY_AUDIT
@@ -807,7 +845,7 @@ databaseChangeLog:
             constraintName: FK_EXTERNAL_IDENTITY_AUDIT_REV
 
         - createTable:
-            tableName: APPLICATION_OAUTH_CLIENT_AUDIT
+            tableName: APP_OAUTH_CLIENT_AUDIT
             columns:
               - column:
                   name: ID
@@ -842,12 +880,12 @@ databaseChangeLog:
                   name: STATUS
                   type: ${VARCHAR_50}
         - addPrimaryKey:
-            tableName: APPLICATION_OAUTH_CLIENT_AUDIT
+            tableName: APP_OAUTH_CLIENT_AUDIT
             columnNames: ID, REV
-            constraintName: PK_APPLICATION_OAUTH_CLIENT_AUDIT
+            constraintName: PK_APP_OAUTH_AUD
         - addForeignKeyConstraint:
-            baseTableName: APPLICATION_OAUTH_CLIENT_AUDIT
+            baseTableName: APP_OAUTH_CLIENT_AUDIT
             baseColumnNames: REV
             referencedTableName: REVINFO
             referencedColumnNames: REV
-            constraintName: FK_APPLICATION_OAUTH_CLIENT_AUDIT_REV
+            constraintName: FK_APP_OAUTH_AUD_REV

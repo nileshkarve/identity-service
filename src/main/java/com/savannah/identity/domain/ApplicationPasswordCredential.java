@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.hibernate.envers.*;
-@Entity @Table(name="APPLICATION_PASSWORD_CREDENTIAL") @Audited @AuditOverride(forClass=BaseEntity.class) @AuditTable(value="APPLICATION_PASSWORD_CREDENTIAL_AUDIT")
+@Entity @Table(name="APP_PASSWORD_CREDENTIAL") @Audited @AuditOverride(forClass=BaseEntity.class) @AuditTable(value="APP_PASSWORD_CREDENTIAL_AUDIT")
 @Getter @NoArgsConstructor(access=AccessLevel.PROTECTED)
 public class ApplicationPasswordCredential extends BaseEntity {
     @JdbcTypeCode(SqlTypes.BINARY) @Column(name="APPLICATION_ACCOUNT_ID",nullable=false) private UUID applicationAccountId;

@@ -11,7 +11,7 @@ databaseChangeLog:
                   type: ${UUID}
                   constraints:
                     primaryKey: true
-                    primaryKeyName: PK_APPLICATION_LOGIN_RATE_LIMIT
+                    primaryKeyName: PK_APP_LOGIN_RATE_LIMIT
                     nullable: false
               - column:
                   name: CREATED_AT
@@ -51,15 +51,15 @@ databaseChangeLog:
         - addUniqueConstraint:
             tableName: APPLICATION_LOGIN_RATE_LIMIT
             columnNames: APPLICATION_ACCOUNT_ID, SOURCE_IP_HASH
-            constraintName: UK_ACCOUNT_LOGIN_RATE_LIMIT_SCOPE
-        - createIndex:
-            tableName: APPLICATION_LOGIN_RATE_LIMIT
-            indexName: IDX_ACCOUNT_LOGIN_RATE_LIMIT_WINDOW
-            columns:
-              - column:
-                  name: WINDOW_STARTED_AT
+            constraintName: UK_LOGIN_RATE_SCOPE
+        - addForeignKeyConstraint:
+            baseTableName: APPLICATION_LOGIN_RATE_LIMIT
+            baseColumnNames: APPLICATION_ACCOUNT_ID
+            referencedTableName: APPLICATION_ACCOUNT
+            referencedColumnNames: ID
+            constraintName: FK_LOGIN_RATE_ACCOUNT
         - createTable:
-            tableName: APPLICATION_LOGIN_RATE_LIMIT_AUDIT
+            tableName: APP_LOGIN_RATE_LIMIT_AUDIT
             columns:
               - column:
                   name: ID
@@ -93,12 +93,12 @@ databaseChangeLog:
                   name: LAST_ATTEMPT_AT
                   type: ${TIMESTAMP}
         - addPrimaryKey:
-            tableName: APPLICATION_LOGIN_RATE_LIMIT_AUDIT
+            tableName: APP_LOGIN_RATE_LIMIT_AUDIT
             columnNames: ID, REV
-            constraintName: PK_APPLICATION_LOGIN_RATE_LIMIT_AUDIT
+            constraintName: PK_APP_LOGIN_RATE_AUD
         - addForeignKeyConstraint:
-            baseTableName: APPLICATION_LOGIN_RATE_LIMIT_AUDIT
+            baseTableName: APP_LOGIN_RATE_LIMIT_AUDIT
             baseColumnNames: REV
             referencedTableName: REVINFO
             referencedColumnNames: REV
-            constraintName: FK_APPLICATION_LOGIN_RATE_LIMIT_AUDIT_REV
+            constraintName: FK_APP_LOGIN_AUD_REV

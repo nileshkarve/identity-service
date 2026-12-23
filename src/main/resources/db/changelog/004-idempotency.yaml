@@ -24,11 +24,12 @@ databaseChangeLog:
             tableName: IDEMPOTENCY_RECORD
             columnNames: APPLICATION_ID, OAUTH_CLIENT_ID, OPERATION, IDEMPOTENCY_KEY
             constraintName: UK_IDEMPOTENCY_SCOPE
-        - createIndex:
-            tableName: IDEMPOTENCY_RECORD
-            indexName: IDX_IDEMPOTENCY_EXPIRES
-            columns:
-              - column: { name: LEASE_UNTIL }
+        - addForeignKeyConstraint:
+            baseTableName: IDEMPOTENCY_RECORD
+            baseColumnNames: APPLICATION_ID
+            referencedTableName: APPLICATION
+            referencedColumnNames: ID
+            constraintName: FK_IDEMPOTENCY_APP
         - createTable:
             tableName: IDEMPOTENCY_RECORD_AUDIT
             columns:
@@ -56,4 +57,4 @@ databaseChangeLog:
             baseColumnNames: REV
             referencedTableName: REVINFO
             referencedColumnNames: REV
-            constraintName: FK_IDEMPOTENCY_RECORD_AUDIT_REV
+            constraintName: FK_IDEMPOTENCY_AUD_REV

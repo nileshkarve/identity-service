@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.hibernate.envers.*;
-@Entity @Table(name="APPLICATION_OAUTH_CLIENT") @Audited @AuditOverride(forClass=BaseEntity.class) @AuditTable(value="APPLICATION_OAUTH_CLIENT_AUDIT")
+@Entity @Table(name="APPLICATION_OAUTH_CLIENT") @Audited @AuditOverride(forClass=BaseEntity.class) @AuditTable(value="APP_OAUTH_CLIENT_AUDIT")
 @Getter @NoArgsConstructor(access=AccessLevel.PROTECTED)
 public class ApplicationOauthClient extends BaseEntity {
     @JdbcTypeCode(SqlTypes.BINARY) @Column(name="APPLICATION_ID",nullable=false) private UUID applicationId;

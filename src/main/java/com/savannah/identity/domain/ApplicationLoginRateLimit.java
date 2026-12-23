@@ -19,7 +19,7 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "APPLICATION_LOGIN_RATE_LIMIT")
 @Audited
 @AuditOverride(forClass = BaseEntity.class)
-@AuditTable(value = "APPLICATION_LOGIN_RATE_LIMIT_AUDIT")
+@AuditTable(value = "APP_LOGIN_RATE_LIMIT_AUDIT")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ApplicationLoginRateLimit extends BaseEntity {
