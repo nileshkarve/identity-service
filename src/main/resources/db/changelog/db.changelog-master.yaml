@@ -10,3 +10,6 @@ databaseChangeLog:
   - include:
       file: 005-application-account-lockout.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 007-application-login-rate-limit.yaml
+      relativeToChangelogFile: true
