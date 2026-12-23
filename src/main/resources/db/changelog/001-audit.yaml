@@ -28,18 +28,6 @@ databaseChangeLog:
               - column:
                   name: ACTOR_REFERENCE
                   type: ${AUDIT_ACTOR_REFERENCE}
-        - createIndex:
-            tableName: REVINFO
-            indexName: IDX_REVINFO_ACTOR_TYPE
-            columns:
-              - column:
-                  name: ACTOR_TYPE
-        - createIndex:
-            tableName: REVINFO
-            indexName: IDX_REVINFO_ACTOR_USER_ID
-            columns:
-              - column:
-                  name: ACTOR_USER_ID
 
   - changeSet:
       id: 002-identity-audit-event
@@ -83,21 +71,3 @@ databaseChangeLog:
               - column:
                   name: SAFE_METADATA
                   type: ${VARCHAR_4000}
-        - createIndex:
-            tableName: IDENTITY_AUDIT_EVENT
-            indexName: IDX_IDENTITY_AUDIT_EVENT_OCCURRED_AT
-            columns:
-              - column:
-                  name: OCCURRED_AT
-        - createIndex:
-            tableName: IDENTITY_AUDIT_EVENT
-            indexName: IDX_IDENTITY_AUDIT_EVENT_ACTOR_USER_ID
-            columns:
-              - column:
-                  name: ACTOR_USER_ID
-        - createIndex:
-            tableName: IDENTITY_AUDIT_EVENT
-            indexName: IDX_IDENTITY_AUDIT_EVENT_EVENT_TYPE
-            columns:
-              - column:
-                  name: EVENT_TYPE

@@ -76,12 +76,17 @@ databaseChangeLog:
             constraintName: FK_IDENTITY_CHALLENGE_ACCOUNT
         - createIndex:
             tableName: IDENTITY_CHALLENGE
-            indexName: IDX_CHALLENGE_STATUS_EXPIRES
+            indexName: IDX_CHL_USR_ACC_PRPS_STS
             columns:
-              - column:
-                  name: STATUS
-              - column:
-                  name: EXPIRES_AT
+              - column: { name: IDENTITY_USER_ID }
+              - column: { name: APPLICATION_ACCOUNT_ID }
+              - column: { name: PURPOSE }
+              - column: { name: STATUS }
+        - createIndex:
+            tableName: IDENTITY_CHALLENGE
+            indexName: IDX_CHALLENGE_ACCOUNT
+            columns:
+              - column: { name: APPLICATION_ACCOUNT_ID }
 
   - changeSet:
       id: 031-identity-challenge-audit
@@ -146,4 +151,4 @@ databaseChangeLog:
             baseColumnNames: REV
             referencedTableName: REVINFO
             referencedColumnNames: REV
-            constraintName: FK_IDENTITY_CHALLENGE_AUDIT_REV
+            constraintName: FK_CHALLENGE_AUD_REV

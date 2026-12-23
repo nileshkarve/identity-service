@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.hibernate.envers.*;
-@Entity @Table(name="APPLICATION_ACCOUNT_AUTH_METHOD") @Audited @AuditOverride(forClass=BaseEntity.class) @AuditTable(value="APPLICATION_ACCOUNT_AUTH_METHOD_AUDIT")
+@Entity @Table(name="APP_ACCOUNT_AUTH_METHOD") @Audited @AuditOverride(forClass=BaseEntity.class) @AuditTable(value="APP_ACCOUNT_AUTH_METHOD_AUDIT")
 @Getter @NoArgsConstructor(access=AccessLevel.PROTECTED)
 public class ApplicationAccountAuthMethod extends BaseEntity {
     @JdbcTypeCode(SqlTypes.BINARY) @Column(name="APPLICATION_ACCOUNT_ID",nullable=false) private UUID applicationAccountId;

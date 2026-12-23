@@ -7,3 +7,7 @@ databaseChangeLog:
       file: db/changelog/002-core-identity.yaml
   - include:
       file: db/changelog/003-challenges.yaml
+  - include:
+      file: db/changelog/004-idempotency.yaml
+  - include:
+      file: db/changelog/005-application-login-rate-limit.yaml

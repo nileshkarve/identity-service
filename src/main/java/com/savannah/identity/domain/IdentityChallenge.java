@@ -28,5 +28,13 @@ public class IdentityChallenge extends BaseEntity {
     }
     public boolean isRedeemable(Instant now) { return status==ChallengeStatus.ACTIVE && now.isBefore(expiresAt) && attempts<maxAttempts; }
     public void consume(Instant now) { if(!isRedeemable(now)) throw new IllegalStateException("Challenge is not redeemable"); status=ChallengeStatus.CONSUMED; consumedAt=now; }
+    public void recordFailedAttempt(Instant now) {
+        if (status != ChallengeStatus.ACTIVE || !now.isBefore(expiresAt)) return;
+        attempts++;
+        if (attempts >= maxAttempts) { status = ChallengeStatus.REVOKED; revokedAt = now; }
+    }
+    public void expireIfNeeded(Instant now) {
+        if (status == ChallengeStatus.ACTIVE && !now.isBefore(expiresAt)) status = ChallengeStatus.EXPIRED;
+    }
     public void revoke(Instant now) { if(status==ChallengeStatus.ACTIVE) { status=ChallengeStatus.REVOKED; revokedAt=now; } }
 }
