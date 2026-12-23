@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.savannah.identity.service.IdempotencyConflictException;
 import com.savannah.identity.service.IdempotencyCoordinator;
+import com.savannah.identity.domain.Application;
+import com.savannah.identity.repository.ApplicationRepository;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -22,10 +24,12 @@ public class IdempotencySteps {
     private byte[] fingerprint;
     private IdempotencyCoordinator.Decision replay;
     private boolean conflictObserved;
+    @Autowired private ApplicationRepository applications;
 
     @Given("a fresh idempotency scope")
     public void freshScope() {
-        applicationId = UUID.randomUUID();
+        String code = "IDEM_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
+        applicationId = applications.saveAndFlush(new Application(code, code)).getId();
         clientId = "bdd-client-" + UUID.randomUUID();
         key = UUID.randomUUID().toString();
         fingerprint = new byte[32];

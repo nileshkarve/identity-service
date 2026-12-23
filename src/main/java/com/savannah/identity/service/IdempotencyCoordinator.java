@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -44,8 +45,11 @@ public class IdempotencyCoordinator {
                 records.saveAndFlush(created);
                 return Decision.acquired(created.getId());
             } catch (DataIntegrityViolationException concurrentInsert) {
-                // A concurrent first request won the unique-key race. A retry will read its row.
-                throw new IdempotencyAcquireRaceException(concurrentInsert);
+                if (isScopeUniqueViolation(concurrentInsert)) {
+                    // A concurrent first request won the unique-key race. A retry will read its row.
+                    throw new IdempotencyAcquireRaceException(concurrentInsert);
+                }
+                throw concurrentInsert;
             }
         }
 
@@ -64,6 +68,18 @@ public class IdempotencyCoordinator {
         record.renewLease(now.plus(leaseDuration));
         records.save(record);
         return Decision.acquired(record.getId());
+    }
+
+    private boolean isScopeUniqueViolation(DataIntegrityViolationException failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation
+                    && "UK_IDEMPOTENCY_SCOPE".equalsIgnoreCase(violation.getConstraintName())) {
+                return true;
+            }
+        }
+        assert failure != null;
+        String detail = failure.getMostSpecificCause().getMessage();
+        return detail != null && detail.toUpperCase(java.util.Locale.ROOT).contains("UK_IDEMPOTENCY_SCOPE");
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

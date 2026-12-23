@@ -1,7 +1,9 @@
 package com.savannah.identity.bdd;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import com.savannah.identity.domain.Application;
 import com.savannah.identity.domain.IdempotencyRecord;
+import com.savannah.identity.repository.ApplicationRepository;
 import com.savannah.identity.repository.IdempotencyRecordRepository;
 import com.savannah.identity.service.IdempotencyCoordinator;
 import io.cucumber.java.en.Given;
@@ -14,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 public class IdempotencyLeaseSteps {
     @Autowired IdempotencyCoordinator coordinator;
     @Autowired IdempotencyRecordRepository records;
+    @Autowired ApplicationRepository applications;
     private UUID applicationId;
     private String clientId;
     private String key;
@@ -22,7 +25,9 @@ public class IdempotencyLeaseSteps {
 
     @Given("an idempotency request has an expired in-progress lease")
     public void expiredLease() {
-        applicationId=UUID.randomUUID(); clientId="lease-client-"+UUID.randomUUID(); key=UUID.randomUUID().toString();
+        String code="LEASE_"+UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
+        applicationId=applications.saveAndFlush(new Application(code,code)).getId();
+        clientId="lease-client-"+UUID.randomUUID(); key=UUID.randomUUID().toString();
         hash=new byte[32]; java.util.Arrays.fill(hash,(byte)7);
         records.saveAndFlush(new IdempotencyRecord(applicationId,clientId,"LEASE_TEST",key,hash,Instant.now().minusSeconds(5)));
     }
