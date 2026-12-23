@@ -1,0 +1,149 @@
+databaseChangeLog:
+  - changeSet:
+      id: 030-identity-challenge
+      author: identity-platform
+      changes:
+        - createTable:
+            tableName: IDENTITY_CHALLENGE
+            columns:
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { primaryKey: true, primaryKeyName: PK_IDENTITY_CHALLENGE, nullable: false }
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: IDENTITY_USER_ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: APPLICATION_ACCOUNT_ID
+                  type: ${UUID}
+              - column:
+                  name: PURPOSE
+                  type: ${VARCHAR_50}
+                  constraints: { nullable: false }
+              - column:
+                  name: TARGET_EMAIL
+                  type: ${EMAIL_ADDRESS}
+              - column:
+                  name: TOKEN_HASH
+                  type: ${HASH_SHA256}
+                  constraints: { nullable: false }
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
+                  constraints: { nullable: false }
+              - column:
+                  name: ATTEMPTS
+                  type: ${INT}
+                  constraints: { nullable: false }
+              - column:
+                  name: MAX_ATTEMPTS
+                  type: ${INT}
+                  constraints: { nullable: false }
+              - column:
+                  name: EXPIRES_AT
+                  type: ${TIMESTAMP}
+                  constraints: { nullable: false }
+              - column:
+                  name: CONSUMED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: REVOKED_AT
+                  type: ${TIMESTAMP}
+        - addUniqueConstraint:
+            tableName: IDENTITY_CHALLENGE
+            columnNames: TOKEN_HASH
+            constraintName: UK_CHALLENGE_TOKEN_HASH
+        - addForeignKeyConstraint:
+            baseTableName: IDENTITY_CHALLENGE
+            baseColumnNames: IDENTITY_USER_ID
+            referencedTableName: IDENTITY_USER
+            referencedColumnNames: ID
+            constraintName: FK_IDENTITY_CHALLENGE_USER
+        - addForeignKeyConstraint:
+            baseTableName: IDENTITY_CHALLENGE
+            baseColumnNames: APPLICATION_ACCOUNT_ID
+            referencedTableName: APPLICATION_ACCOUNT
+            referencedColumnNames: ID
+            constraintName: FK_IDENTITY_CHALLENGE_ACCOUNT
+        - createIndex:
+            tableName: IDENTITY_CHALLENGE
+            indexName: IDX_CHALLENGE_STATUS_EXPIRES
+            columns:
+              - column:
+                  name: STATUS
+              - column:
+                  name: EXPIRES_AT
+
+  - changeSet:
+      id: 031-identity-challenge-audit
+      author: identity-platform
+      changes:
+        - createTable:
+            tableName: IDENTITY_CHALLENGE_AUDIT
+            columns:
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints: { nullable: false }
+              - column:
+                  name: REV
+                  type: ${LONG}
+                  constraints: { nullable: false }
+              - column:
+                  name: REVTYPE
+                  type: ${TINYINT}
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: IDENTITY_USER_ID
+                  type: ${UUID}
+              - column:
+                  name: APPLICATION_ACCOUNT_ID
+                  type: ${UUID}
+              - column:
+                  name: PURPOSE
+                  type: ${VARCHAR_50}
+              - column:
+                  name: TARGET_EMAIL
+                  type: ${EMAIL_ADDRESS}
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_50}
+              - column:
+                  name: ATTEMPTS
+                  type: ${INT}
+              - column:
+                  name: MAX_ATTEMPTS
+                  type: ${INT}
+              - column:
+                  name: EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: CONSUMED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: REVOKED_AT
+                  type: ${TIMESTAMP}
+        - addPrimaryKey:
+            tableName: IDENTITY_CHALLENGE_AUDIT
+            columnNames: ID, REV
+            constraintName: PK_IDENTITY_CHALLENGE_AUDIT
+        - addForeignKeyConstraint:
+            baseTableName: IDENTITY_CHALLENGE_AUDIT
+            baseColumnNames: REV
+            referencedTableName: REVINFO
+            referencedColumnNames: REV
+            constraintName: FK_IDENTITY_CHALLENGE_AUDIT_REV

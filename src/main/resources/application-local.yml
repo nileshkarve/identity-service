@@ -1,0 +1,15 @@
+server:
+  port: 8081
+  servlet:
+    context-path: /dev
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/identity-service-dev?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USERNAME:identity-service-dev}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+identity:
+  db:
+    provider: ${IDENTITY_DB_PROVIDER:mysql}
+  activation:
+    base-url: ${IDENTITY_ACTIVATION_BASE_URL:http://localhost:8081/dev/activate}
