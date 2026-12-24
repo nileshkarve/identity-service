@@ -19,6 +19,14 @@ spring:
     password: ${IDENTITY_DB_UAT_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
 identity:
+  oauth2:
+    issuer: ${IDENTITY_ISSUER_URL:https://identity-uat.savannah.com/uat}
+    access-token-ttl: ${IDENTITY_OAUTH_ACCESS_TOKEN_TTL:PT5M}
+    console-redirect-uri: ${IDENTITY_CONSOLE_OAUTH_REDIRECT_URI}
+  jwt:
+    kms:
+      base-url: ${IDENTITY_KMS_BASE_URL:https://cloudkms.googleapis.com}
+      key-version: ${IDENTITY_KMS_KEY_VERSION}
   db:
     provider: ${IDENTITY_DB_PROVIDER:mysql}
   activation:

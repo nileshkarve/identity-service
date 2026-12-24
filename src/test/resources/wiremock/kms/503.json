@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": 503,
+    "message": "Cloud KMS signing service is temporarily unavailable",
+    "status": "UNAVAILABLE"
+  }
+}

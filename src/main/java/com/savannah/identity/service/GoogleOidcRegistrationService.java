@@ -39,7 +39,7 @@ public class GoogleOidcRegistrationService {
     }
 
     @Transactional
-    public void register(String clientId, String issuer, String subject, String email, String displayName,
+    public ApplicationAccount register(String clientId, String issuer, String subject, String email, String displayName,
             boolean emailVerified) {
         ApplicationOauthClient client = clients.findByClientId(clientId)
                 .filter(value -> value.getStatus() == EntityStatus.ACTIVE)
@@ -81,6 +81,7 @@ public class GoogleOidcRegistrationService {
         methods.save(method);
         audit.recordSystem(AuditEventType.REGISTRATION, AuditOutcome.SUCCESS, user.getId(), account.getId(),
                 application.getId(), "google-oidc-registration");
+        return account;
     }
 
     private static OAuth2AuthenticationException invalidLogin() {

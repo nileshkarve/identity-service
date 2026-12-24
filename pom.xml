@@ -25,6 +25,7 @@
         <jacoco.version>0.8.16</jacoco.version>
         <surefire.version>3.7.0</surefire.version>
         <bouncycastle.version>1.87</bouncycastle.version>
+        <google-auth.version>1.61.0</google-auth.version>
     </properties>
     <dependencies>
         <dependency>
@@ -93,6 +94,11 @@
             <artifactId>bcprov-jdk18on</artifactId>
             <version>${bouncycastle.version}</version>
             <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.google.auth</groupId>
+            <artifactId>google-auth-library-oauth2-http</artifactId>
+            <version>${google-auth.version}</version>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>

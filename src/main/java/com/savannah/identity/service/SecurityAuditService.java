@@ -16,12 +16,12 @@ public class SecurityAuditService {
     private final Clock clock;
     public SecurityAuditService(IdentityAuditEventRepository events,Clock clock) { this.events=events; this.clock=clock; }
     @Transactional public void recordSystem(AuditEventType type,AuditOutcome outcome,UUID userId,UUID accountId,UUID appId,String metadata) {
-        events.save(new IdentityAuditEvent("SYSTEM",null,accountId,appId,MDC.get("clientId"),type,outcome,Instant.now(clock),metadata));
+        events.save(new IdentityAuditEvent(userId==null?ActorType.SYSTEM:ActorType.USER,userId,accountId,appId,MDC.get("clientId"),type,outcome,Instant.now(clock),metadata));
     }
     @Transactional public void recordCurrent(AuditEventType type,AuditOutcome outcome,UUID accountId,UUID appId,String metadata) {
         Authentication auth=SecurityContextHolder.getContext().getAuthentication();
-        UUID userId=null; String actorType="SYSTEM";
-        if(auth!=null && auth.isAuthenticated() && auth.getPrincipal() instanceof IdentityUserDetails details) { userId=details.userId(); actorType="USER"; }
+        UUID userId=null; ActorType actorType=ActorType.SYSTEM;
+        if(auth!=null && auth.isAuthenticated() && auth.getPrincipal() instanceof IdentityUserDetails details) { userId=details.userId(); actorType=ActorType.USER; }
         events.save(new IdentityAuditEvent(actorType,userId,accountId,appId,MDC.get("clientId"),type,outcome,Instant.now(clock),metadata));
     }
 }

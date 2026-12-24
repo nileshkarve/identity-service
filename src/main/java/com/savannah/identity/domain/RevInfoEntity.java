@@ -14,8 +14,8 @@ public class RevInfoEntity {
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY) @RevisionNumber @Column(name="REV")
     private Long revision;
     @RevisionTimestamp @Column(name="REVTSTMP",nullable=false) private Long revisionTimestamp;
-    @Column(name="ACTOR_TYPE",nullable=false) private String actorType;
+    @Enumerated(EnumType.STRING) @Column(name="ACTOR_TYPE",nullable=false) private ActorType actorType;
     @JdbcTypeCode(SqlTypes.BINARY) @Column(name="ACTOR_USER_ID") private UUID actorUserId;
     @Column(name="ACTOR_REFERENCE") private String actorReference;
-    public void setActor(String type,UUID userId,String reference) { actorType=type; actorUserId=userId; actorReference=reference; }
+    public void setActor(ActorType type,UUID userId,String reference) { actorType=type; actorUserId=userId; actorReference=reference; }
 }

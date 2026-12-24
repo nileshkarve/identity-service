@@ -37,6 +37,12 @@ spring:
             user-name-attribute: sub
             jwk-set-uri: http://localhost:9561/jwks
 identity:
+  oauth2:
+    issuer: ${IDENTITY_ISSUER_URL:http://localhost:8081/bdd}
+    access-token-ttl: PT5M
+  app-session:
+    hmac-key: ${IDENTITY_APP_SESSION_HMAC_KEY:YmRkLWxvY2FsLWtleS10aGF0LWlzLWxvbmdlci10aGFuLTMyLWNoYXJhY3RlcnM=}
+    ttl: PT8H
   oidc:
     google:
       expected-issuer: http://localhost:9561

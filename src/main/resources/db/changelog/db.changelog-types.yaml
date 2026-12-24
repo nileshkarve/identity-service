@@ -2,6 +2,10 @@ databaseChangeLog:
   - property: { name: VARCHAR_32, value: "VARCHAR(32)" }
   - property: { name: VARCHAR_50, value: "VARCHAR(50)" }
   - property: { name: VARCHAR_64, value: "VARCHAR(64)" }
+  - property: { name: VARCHAR_100, value: "VARCHAR(100)" }
+  - property: { name: VARCHAR_200, value: "VARCHAR(200)" }
+  - property: { name: VARCHAR_500, value: "VARCHAR(500)" }
+  - property: { name: VARCHAR_1000, value: "VARCHAR(1000)" }
   - property: { name: VARCHAR_160, value: "VARCHAR(160)" }
   - property: { name: VARCHAR_255, value: "VARCHAR(255)" }
   - property: { name: VARCHAR_320, value: "VARCHAR(320)" }
@@ -39,6 +43,9 @@ databaseChangeLog:
   - property: { name: JSON, value: "JSONB", dbms: "postgresql" }
   - property: { name: JSON, value: "NVARCHAR(MAX)", dbms: "mssql" }
   - property: { name: JSON, value: "CLOB", dbms: "oracle" }
+  - property: { name: AUTH_BLOB, value: "BLOB", dbms: "mysql,h2,oracle" }
+  - property: { name: AUTH_BLOB, value: "BYTEA", dbms: "postgresql" }
+  - property: { name: AUTH_BLOB, value: "VARBINARY(MAX)", dbms: "mssql" }
   - property: { name: TEXT, value: "TEXT", dbms: "mysql,postgresql" }
   - property: { name: TEXT, value: "CLOB", dbms: "h2,oracle" }
   - property: { name: TEXT, value: "NVARCHAR(MAX)", dbms: "mssql" }

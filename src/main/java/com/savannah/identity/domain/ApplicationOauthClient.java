@@ -14,11 +14,18 @@ public class ApplicationOauthClient extends BaseEntity {
     @Column(name="CLIENT_ID",nullable=false) private String clientId;
     @Column(name="CLIENT_TYPE",nullable=false) private String clientType;
     @Column(name="ALLOWED_SCOPES") private String allowedScopes;
+    @Column(name="REDIRECT_URIS") private String redirectUris;
     @Enumerated(EnumType.STRING) @Column(name="STATUS",nullable=false) private EntityStatus status=EntityStatus.ACTIVE;
     public ApplicationOauthClient(UUID applicationId,String clientId,String clientType,String allowedScopes) {
         this.applicationId=applicationId; this.clientId=clientId; this.clientType=clientType; this.allowedScopes=allowedScopes;
     }
+    public ApplicationOauthClient(UUID applicationId,String clientId,String clientType,String allowedScopes,String redirectUris) {
+        this(applicationId,clientId,clientType,allowedScopes); this.redirectUris=redirectUris;
+    }
     public void update(String clientType,String scopes,EntityStatus status) {
         this.clientType=clientType; this.allowedScopes=scopes; this.status=status;
+    }
+    public void update(String clientType,String scopes,String redirects,EntityStatus status) {
+        update(clientType,scopes,status); this.redirectUris=redirects;
     }
 }

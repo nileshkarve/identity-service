@@ -1,0 +1,4 @@
+{
+  "pem": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwiremock-public-key-fixture\n-----END PUBLIC KEY-----\n",
+  "algorithm": "EC_SIGN_P256_SHA256"
+}

@@ -19,6 +19,13 @@ spring:
     password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
 identity:
+  oauth2:
+    issuer: ${IDENTITY_ISSUER_URL:http://localhost:8081/dev}
+    access-token-ttl: ${IDENTITY_OAUTH_ACCESS_TOKEN_TTL:PT5M}
+  jwt:
+    local:
+      private-key-path: ${IDENTITY_JWT_PRIVATE_KEY_PATH}
+      public-key-path: ${IDENTITY_JWT_PUBLIC_KEY_PATH}
   db:
     provider: ${IDENTITY_DB_PROVIDER:mysql}
   activation:

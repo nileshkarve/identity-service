@@ -446,6 +446,9 @@ databaseChangeLog:
                   name: ALLOWED_SCOPES
                   type: ${VARCHAR_2000}
               - column:
+                  name: REDIRECT_URIS
+                  type: ${VARCHAR_2000}
+              - column:
                   name: STATUS
                   type: ${VARCHAR_50}
                   constraints: { nullable: false }
@@ -877,6 +880,9 @@ databaseChangeLog:
                   name: ALLOWED_SCOPES
                   type: ${VARCHAR_2000}
               - column:
+                  name: REDIRECT_URIS
+                  type: ${VARCHAR_2000}
+              - column:
                   name: STATUS
                   type: ${VARCHAR_50}
         - addPrimaryKey:
@@ -889,3 +895,340 @@ databaseChangeLog:
             referencedTableName: REVINFO
             referencedColumnNames: REV
             constraintName: FK_APP_OAUTH_AUD_REV
+        - addUniqueConstraint:
+            tableName: APPLICATION_ACCOUNT
+            columnNames: ID, APPLICATION_ID
+            constraintName: UK_APP_ACCT_ID_APP
+        - createTable:
+            tableName: APP_AUTH_SESSION
+            columns:
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: PK_APP_AUTH_SESSION
+                    nullable: false
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: APPLICATION_ACCOUNT_ID
+                  type: ${UUID}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: APPLICATION_ID
+                  type: ${UUID}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: SESSION_REFERENCE_HASH
+                  type: ${HASH_SHA256}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: AUTH_METHOD
+                  type: ${VARCHAR_32}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: EXPIRES_AT
+                  type: ${TIMESTAMP}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: REVOKED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: LAST_USED_AT
+                  type: ${TIMESTAMP}
+        - addUniqueConstraint:
+            tableName: APP_AUTH_SESSION
+            columnNames: APPLICATION_ID, SESSION_REFERENCE_HASH
+            constraintName: UK_APP_AUTH_SESS_REF
+        - addForeignKeyConstraint:
+            baseTableName: APP_AUTH_SESSION
+            baseColumnNames: APPLICATION_ACCOUNT_ID, APPLICATION_ID
+            referencedTableName: APPLICATION_ACCOUNT
+            referencedColumnNames: ID, APPLICATION_ID
+            constraintName: FK_APP_AUTH_SESS_ACCT
+        - createIndex:
+            tableName: APP_AUTH_SESSION
+            indexName: IDX_APP_AUTH_SESS_EXP
+            columns:
+              - column:
+                  name: APPLICATION_ACCOUNT_ID
+              - column:
+                  name: EXPIRES_AT
+        - createIndex:
+            tableName: APP_AUTH_SESSION
+            indexName: IDX_APP_AUTH_EXP
+            columns:
+              - column:
+                  name: EXPIRES_AT
+        - createTable:
+            tableName: APP_AUTH_SESSION_AUDIT
+            columns:
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: REV
+                  type: ${LONG}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: REVTYPE
+                  type: ${TINYINT}
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: APPLICATION_ACCOUNT_ID
+                  type: ${UUID}
+              - column:
+                  name: APPLICATION_ID
+                  type: ${UUID}
+              - column:
+                  name: AUTH_METHOD
+                  type: ${VARCHAR_32}
+              - column:
+                  name: EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: REVOKED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: LAST_USED_AT
+                  type: ${TIMESTAMP}
+        - addPrimaryKey:
+            tableName: APP_AUTH_SESSION_AUDIT
+            columnNames: ID, REV
+            constraintName: PK_APP_AUTH_SESS_AUD
+        - addForeignKeyConstraint:
+            baseTableName: APP_AUTH_SESSION_AUDIT
+            baseColumnNames: REV
+            referencedTableName: REVINFO
+            referencedColumnNames: REV
+            constraintName: FK_APP_AUTH_SESS_REV
+        - createTable:
+            tableName: OAUTH2_REGISTERED_CLIENT
+            columns:
+              - column:
+                  name: ID
+                  type: ${VARCHAR_100}
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: PK_OAUTH_REG_CLIENT
+                    nullable: false
+              - column:
+                  name: CLIENT_ID
+                  type: ${VARCHAR_100}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: CLIENT_ID_ISSUED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: CLIENT_SECRET
+                  type: ${VARCHAR_200}
+              - column:
+                  name: CLIENT_SECRET_EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: CLIENT_NAME
+                  type: ${VARCHAR_200}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: CLIENT_AUTHENTICATION_METHODS
+                  type: ${VARCHAR_1000}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: AUTHORIZATION_GRANT_TYPES
+                  type: ${VARCHAR_1000}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: REDIRECT_URIS
+                  type: ${VARCHAR_1000}
+              - column:
+                  name: POST_LOGOUT_REDIRECT_URIS
+                  type: ${VARCHAR_1000}
+              - column:
+                  name: SCOPES
+                  type: ${VARCHAR_1000}
+              - column:
+                  name: CLIENT_SETTINGS
+                  type: ${VARCHAR_2000}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: TOKEN_SETTINGS
+                  type: ${VARCHAR_2000}
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: OAUTH2_REGISTERED_CLIENT
+            columnNames: CLIENT_ID
+            constraintName: UK_OAUTH_REG_CLIENT_ID
+        - createTable:
+            tableName: OAUTH2_AUTHORIZATION
+            columns:
+              - column:
+                  name: ID
+                  type: ${VARCHAR_100}
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: PK_OAUTH_AUTH
+                    nullable: false
+              - column:
+                  name: REGISTERED_CLIENT_ID
+                  type: ${VARCHAR_100}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: PRINCIPAL_NAME
+                  type: ${VARCHAR_200}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: AUTHORIZATION_GRANT_TYPE
+                  type: ${VARCHAR_100}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: AUTHORIZED_SCOPES
+                  type: ${VARCHAR_1000}
+              - column:
+                  name: ATTRIBUTES
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: STATE
+                  type: ${VARCHAR_500}
+              - column:
+                  name: AUTHORIZATION_CODE_VALUE
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: AUTHORIZATION_CODE_ISSUED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: AUTHORIZATION_CODE_EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: AUTHORIZATION_CODE_METADATA
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: ACCESS_TOKEN_VALUE
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: ACCESS_TOKEN_ISSUED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: ACCESS_TOKEN_EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: ACCESS_TOKEN_METADATA
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: ACCESS_TOKEN_TYPE
+                  type: ${VARCHAR_100}
+              - column:
+                  name: ACCESS_TOKEN_SCOPES
+                  type: ${VARCHAR_1000}
+              - column:
+                  name: OIDC_ID_TOKEN_VALUE
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: OIDC_ID_TOKEN_ISSUED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: OIDC_ID_TOKEN_EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: OIDC_ID_TOKEN_METADATA
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: REFRESH_TOKEN_VALUE
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: REFRESH_TOKEN_ISSUED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: REFRESH_TOKEN_EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: REFRESH_TOKEN_METADATA
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: USER_CODE_VALUE
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: USER_CODE_ISSUED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: USER_CODE_EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: USER_CODE_METADATA
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: DEVICE_CODE_VALUE
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: DEVICE_CODE_ISSUED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: DEVICE_CODE_EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: DEVICE_CODE_METADATA
+                  type: ${AUTH_BLOB}
+        - createIndex:
+            tableName: OAUTH2_AUTHORIZATION
+            indexName: IDX_OAUTH_AUTH_CLIENT
+            columns:
+              - column:
+                  name: REGISTERED_CLIENT_ID
+        - createIndex:
+            tableName: OAUTH2_AUTHORIZATION
+            indexName: IDX_OAUTH_AUTH_PRINCIPAL
+            columns:
+              - column:
+                  name: PRINCIPAL_NAME
+        - createTable:
+            tableName: OAUTH2_AUTHORIZATION_CONSENT
+            columns:
+              - column:
+                  name: REGISTERED_CLIENT_ID
+                  type: ${VARCHAR_100}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: PRINCIPAL_NAME
+                  type: ${VARCHAR_200}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: AUTHORITIES
+                  type: ${VARCHAR_1000}
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: OAUTH2_AUTHORIZATION_CONSENT
+            columnNames: REGISTERED_CLIENT_ID, PRINCIPAL_NAME
+            constraintName: PK_OAUTH_CONSENT

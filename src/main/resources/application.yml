@@ -44,11 +44,19 @@ spring:
 
 server:
   port: 8081
+  forward-headers-strategy: framework
   error:
     include-message: never
     include-stacktrace: never
 
 identity:
+  oauth2:
+    console-redirect-uri: ${IDENTITY_CONSOLE_OAUTH_REDIRECT_URI:http://localhost:3000/oauth/callback}
+  cors:
+    allowed-origins: ${IDENTITY_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  app-session:
+    hmac-key: ${IDENTITY_APP_SESSION_HMAC_KEY}
+    ttl: ${IDENTITY_APP_SESSION_TTL:PT8H}
   idempotency:
     hmac-key: ${IDENTITY_IDEMPOTENCY_HMAC_KEY:}
   oidc:

@@ -21,18 +21,19 @@ public class ApplicationController {
         return responses.create("success.application.listed",applications.listClients(code).stream().map(this::clientView).toList());
     }
     @PostMapping("/{code}/oauth-clients") public ApiResponse<ClientView> createClient(@PathVariable String code,@Valid @RequestBody CreateClientRequest request) {
-        return responses.create("success.client.created",clientView(applications.createClient(code,request.clientId(),request.clientType(),request.allowedScopes())));
+        var registration=applications.createClientRegistration(code,request.clientId(),request.clientType(),request.allowedScopes(),request.redirectUris());
+        return responses.create("success.client.created",new ClientView(registration.client().getId(),registration.client().getClientId(),registration.client().getClientType(),registration.client().getAllowedScopes(),registration.client().getRedirectUris(),registration.client().getStatus(),registration.clientSecret()));
     }
     @PatchMapping("/{code}/oauth-clients/{clientId}") public ApiResponse<ClientView> updateClient(
             @PathVariable String code,@PathVariable String clientId,@Valid @RequestBody UpdateClientRequest request) {
-        return responses.create("success.client.created",clientView(applications.updateClient(code,clientId,request.clientType(),request.allowedScopes(),request.status())));
+        return responses.create("success.client.created",clientView(applications.updateClient(code,clientId,request.clientType(),request.allowedScopes(),request.redirectUris(),request.status())));
     }
     private ApplicationView view(Application app) { return new ApplicationView(app.getId(),app.getCode(),app.getName(),app.getStatus(),app.isGoogleOidcEnabled()); }
-    private ClientView clientView(ApplicationOauthClient client) { return new ClientView(client.getId(),client.getClientId(),client.getClientType(),client.getAllowedScopes(),client.getStatus()); }
+    private ClientView clientView(ApplicationOauthClient client) { return new ClientView(client.getId(),client.getClientId(),client.getClientType(),client.getAllowedScopes(),client.getRedirectUris(),client.getStatus(),null); }
     public record CreateApplicationRequest(@NotBlank @Pattern(regexp="[A-Za-z][A-Za-z0-9_]{1,63}") String code,@NotBlank String name) {}
     public record UpdateApplicationRequest(@NotBlank String name,EntityStatus status,Boolean googleOidcEnabled) {}
-    public record CreateClientRequest(@NotBlank String clientId,@NotBlank String clientType,String allowedScopes) {}
-    public record UpdateClientRequest(@NotBlank String clientType,String allowedScopes,EntityStatus status) {}
+    public record CreateClientRequest(@NotBlank String clientId,@NotBlank String clientType,String allowedScopes,String redirectUris) {}
+    public record UpdateClientRequest(@NotBlank String clientType,String allowedScopes,String redirectUris,EntityStatus status) {}
     public record ApplicationView(UUID id,String code,String name,EntityStatus status,boolean googleOidcEnabled) {}
-    public record ClientView(UUID id,String clientId,String clientType,String allowedScopes,EntityStatus status) {}
+    public record ClientView(UUID id,String clientId,String clientType,String allowedScopes,String redirectUris,EntityStatus status,String clientSecret) {}
 }

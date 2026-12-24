@@ -1,48 +1,194 @@
 package com.savannah.identity.service;
+
 import com.savannah.identity.domain.*;
 import com.savannah.identity.repository.ApplicationOauthClientRepository;
 import com.savannah.identity.repository.ApplicationRepository;
+
 import java.util.List;
 import java.util.Locale;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
+import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
+
+import java.time.Duration;
+import java.util.UUID;
+import java.util.Set;
+
+import org.springframework.beans.factory.annotation.Value;
+
 @Service
 public class ApplicationService {
-    private final ApplicationRepository applications; private final ApplicationOauthClientRepository clients;
-    public ApplicationService(ApplicationRepository applications,ApplicationOauthClientRepository clients) { this.applications=applications; this.clients=clients; }
-    @Transactional public void seedConsole() { applications.findByCode("IDENTITY_CONSOLE").orElseGet(()->applications.save(new Application("IDENTITY_CONSOLE","Identity Service Console"))); }
-    @Transactional(readOnly=true) public List<Application> list() { return applications.findAll(); }
-    @Transactional public Application create(String code,String name) {
-        String normalized=code==null?"":code.trim().toUpperCase(Locale.ROOT);
-        if(!normalized.matches("[A-Z][A-Z0-9_]{1,63}") || name==null || name.isBlank()) throw new IllegalArgumentException("Application code and name are required");
-        if(applications.findByCode(normalized).isPresent()) throw new IllegalStateException("An application with this code already exists");
-        return applications.save(new Application(normalized,name.trim()));
+    private final ApplicationRepository applications;
+    private final ApplicationOauthClientRepository clients;
+    private final RegisteredClientRepository registeredClients;
+    private final PasswordEncoder encoder;
+    private final Duration accessTokenTtl;
+    private final String consoleRedirectUri;
+
+    public ApplicationService(ApplicationRepository applications, ApplicationOauthClientRepository clients,
+                              RegisteredClientRepository registeredClients, PasswordEncoder encoder,
+                              @Value("${identity.oauth2.access-token-ttl:PT5M}") Duration accessTokenTtl,
+                              @Value("${identity.oauth2.console-redirect-uri:http://localhost:3000/oauth/callback}") String consoleRedirectUri) {
+        this.applications = applications;
+        this.clients = clients;
+        this.registeredClients = registeredClients;
+        this.encoder = encoder;
+        this.consoleRedirectUri = consoleRedirectUri;
+        if (accessTokenTtl.isNegative() || accessTokenTtl.isZero() || accessTokenTtl.compareTo(Duration.ofMinutes(10)) > 0)
+            throw new IllegalStateException("OAuth access token TTL must be between 0 and 10 minutes");
+        this.accessTokenTtl = accessTokenTtl;
     }
-    @Transactional public Application update(String code,String name,EntityStatus status) {
-        Application app=applications.findByCode(code).orElseThrow(()->new IllegalArgumentException("Application not found"));
-        if(name==null || name.isBlank()) throw new IllegalArgumentException("Application name is required");
-        app.update(name.trim(),status==null?app.getStatus():status); return app;
+
+    @Transactional
+    public void seedConsole() {
+        applications.findByCode("IDENTITY_CONSOLE").orElseGet(() -> applications.save(new Application("IDENTITY_CONSOLE", "Identity Service Console")));
     }
-    @Transactional public Application update(String code,String name,EntityStatus status,Boolean googleOidcEnabled) {
-        Application application=update(code,name,status);
-        if(googleOidcEnabled!=null) application.setGoogleOidcEnabled(googleOidcEnabled);
+
+    @Transactional
+    public void seedConsoleClient() {
+        Application console = applications.findByCode("IDENTITY_CONSOLE").orElseThrow();
+        RegisteredClient existing = registeredClients.findByClientId("identity-console");
+        RegisteredClient.Builder builder = existing == null
+                ? RegisteredClient.withId(UUID.randomUUID().toString()).clientId("identity-console")
+                : RegisteredClient.from(existing);
+        RegisteredClient client = builder.clientName("Identity Service Console").clientSecret(null)
+                .clientAuthenticationMethods(methods -> {
+                    methods.clear();
+                    methods.add(org.springframework.security.oauth2.core.ClientAuthenticationMethod.NONE);
+                })
+                .authorizationGrantTypes(grants -> {
+                    grants.clear();
+                    grants.add(org.springframework.security.oauth2.core.AuthorizationGrantType.AUTHORIZATION_CODE);
+                    grants.add(org.springframework.security.oauth2.core.AuthorizationGrantType.REFRESH_TOKEN);
+                })
+                .redirectUris(uris -> {
+                    uris.clear();
+                    uris.add(consoleRedirectUri);
+                })
+                .scopes(scopes -> {
+                    scopes.clear();
+                    scopes.addAll(Set.of("openid", "profile", "email", "identity:console"));
+                })
+                .clientSettings(ClientSettings.builder().requireProofKey(true).build())
+                .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(accessTokenTtl).reuseRefreshTokens(false).build()).build();
+        registeredClients.save(client);
+        ApplicationOauthClient mapping = clients.findByClientId(client.getClientId()).orElse(null);
+        if (mapping == null)
+            clients.save(new ApplicationOauthClient(console.getId(), client.getClientId(), "PUBLIC_SPA", "openid profile email identity:console", consoleRedirectUri));
+        else
+            mapping.update("PUBLIC_SPA", "openid profile email identity:console", consoleRedirectUri, EntityStatus.ACTIVE);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Application> list() {
+        return applications.findAll();
+    }
+
+    @Transactional
+    public Application create(String code, String name) {
+        String normalized = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
+        if (!normalized.matches("[A-Z][A-Z0-9_]{1,63}") || name == null || name.isBlank())
+            throw new IllegalArgumentException("Application code and name are required");
+        if (applications.findByCode(normalized).isPresent())
+            throw new IllegalStateException("An application with this code already exists");
+        return applications.save(new Application(normalized, name.trim()));
+    }
+
+    @Transactional
+    public Application update(String code, String name, EntityStatus status) {
+        Application app = applications.findByCode(code).orElseThrow(() -> new IllegalArgumentException("Application not found"));
+        if (name == null || name.isBlank()) throw new IllegalArgumentException("Application name is required");
+        app.update(name.trim(), status == null ? app.getStatus() : status);
+        return app;
+    }
+
+    @Transactional
+    public Application update(String code, String name, EntityStatus status, Boolean googleOidcEnabled) {
+        Application application = update(code, name, status);
+        if (googleOidcEnabled != null) application.setGoogleOidcEnabled(googleOidcEnabled);
         return application;
     }
-    @Transactional public ApplicationOauthClient createClient(String code,String clientId,String clientType,String scopes) {
-        Application app=applications.findByCode(code).orElseThrow(()->new IllegalArgumentException("Application not found"));
-        if(clientId==null || clientId.isBlank() || clientType==null || clientType.isBlank()) throw new IllegalArgumentException("Client identifier and type are required");
-        if(clients.findByClientId(clientId).isPresent()) throw new IllegalStateException("OAuth client is already mapped");
-        return clients.save(new ApplicationOauthClient(app.getId(),clientId,clientType,scopes));
+
+    @Transactional
+    public ClientRegistration createClientRegistration(String code, String clientId, String clientType, String scopes, String redirectUris) {
+        Application app = applications.findByCode(code).orElseThrow(() -> new IllegalArgumentException("Application not found"));
+        if (clientId == null || clientId.isBlank() || clientType == null || clientType.isBlank())
+            throw new IllegalArgumentException("Client identifier and type are required");
+        if (clients.findByClientId(clientId).isPresent())
+            throw new IllegalStateException("OAuth client is already mapped");
+        if (clientType.toUpperCase(Locale.ROOT).contains("BFF") && (redirectUris == null || redirectUris.isBlank()))
+            throw new IllegalArgumentException("Browser BFF clients require exact redirect URIs");
+        validateScopes(app.getCode(), scopes);
+        String secret = UUID.randomUUID().toString() + UUID.randomUUID();
+        RegisteredClient.Builder registration = RegisteredClient.withId(UUID.randomUUID().toString())
+                .clientId(clientId).clientName(clientId).clientSecret(encoder.encode(secret))
+                .clientAuthenticationMethod(org.springframework.security.oauth2.core.ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+                .clientAuthenticationMethod(org.springframework.security.oauth2.core.ClientAuthenticationMethod.CLIENT_SECRET_POST)
+                .clientSettings(ClientSettings.builder().requireProofKey(clientType.toUpperCase(Locale.ROOT).contains("BFF")).build())
+                .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(accessTokenTtl).reuseRefreshTokens(false).build());
+        if (redirectUris != null && !redirectUris.isBlank()) {
+            for (String uri : redirectUris.split("\\s*,\\s*")) registration.redirectUri(uri);
+            registration.authorizationGrantType(org.springframework.security.oauth2.core.AuthorizationGrantType.AUTHORIZATION_CODE)
+                    .authorizationGrantType(org.springframework.security.oauth2.core.AuthorizationGrantType.REFRESH_TOKEN);
+        } else
+            registration.authorizationGrantType(org.springframework.security.oauth2.core.AuthorizationGrantType.CLIENT_CREDENTIALS);
+        if (scopes != null) for (String scope : scopes.split("\\s+")) if (!scope.isBlank()) registration.scope(scope);
+        ApplicationOauthClient saved = clients.save(new ApplicationOauthClient(app.getId(), clientId, clientType, scopes, redirectUris));
+        registeredClients.save(registration.build());
+        return new ClientRegistration(saved, secret);
     }
-    @Transactional(readOnly=true) public List<ApplicationOauthClient> listClients(String code) {
-        Application app=applications.findByCode(code).orElseThrow(()->new IllegalArgumentException("Application not found"));
+
+    @Transactional(readOnly = true)
+    public List<ApplicationOauthClient> listClients(String code) {
+        Application app = applications.findByCode(code).orElseThrow(() -> new IllegalArgumentException("Application not found"));
         return clients.findByApplicationId(app.getId());
     }
-    @Transactional public ApplicationOauthClient updateClient(String code,String clientId,String clientType,String scopes,EntityStatus status) {
-        Application app=applications.findByCode(code).orElseThrow(()->new IllegalArgumentException("Application not found"));
-        ApplicationOauthClient client=clients.findByClientId(clientId).filter(value->value.getApplicationId().equals(app.getId()))
-            .orElseThrow(()->new IllegalArgumentException("OAuth client mapping not found"));
-        if(clientType==null || clientType.isBlank()) throw new IllegalArgumentException("Client type is required");
-        client.update(clientType,scopes,status==null?client.getStatus():status); return client;
+
+    @Transactional
+    public ApplicationOauthClient updateClient(String code, String clientId, String clientType, String scopes, EntityStatus status) {
+        return updateClient(code, clientId, clientType, scopes, null, status);
+    }
+
+    @Transactional
+    public ApplicationOauthClient updateClient(String code, String clientId, String clientType, String scopes, String redirectUris, EntityStatus status) {
+        Application app = applications.findByCode(code).orElseThrow(() -> new IllegalArgumentException("Application not found"));
+        ApplicationOauthClient client = clients.findByClientId(clientId).filter(value -> value.getApplicationId().equals(app.getId()))
+                .orElseThrow(() -> new IllegalArgumentException("OAuth client mapping not found"));
+        if (clientType == null || clientType.isBlank()) throw new IllegalArgumentException("Client type is required");
+        String effectiveRedirects = redirectUris == null ? client.getRedirectUris() : redirectUris;
+        if (clientType.toUpperCase(Locale.ROOT).contains("BFF") && (effectiveRedirects == null || effectiveRedirects.isBlank()))
+            throw new IllegalArgumentException("Browser BFF clients require exact redirect URIs");
+        validateScopes(app.getCode(), scopes);
+        RegisteredClient existing = registeredClients.findByClientId(clientId);
+        if (existing == null) throw new IllegalStateException("Registered OAuth client is missing");
+        RegisteredClient.Builder registration = RegisteredClient.from(existing);
+        registration.redirectUris(values -> {
+            values.clear();
+            if (effectiveRedirects != null)
+                for (String uri : effectiveRedirects.split("\\s*,\\s*")) if (!uri.isBlank()) values.add(uri);
+        });
+        registration.scopes(values -> {
+            values.clear();
+            if (scopes != null) for (String scope : scopes.split("\\s+")) if (!scope.isBlank()) values.add(scope);
+        });
+        registeredClients.save(registration.build());
+        client.update(clientType, scopes, redirectUris == null ? client.getRedirectUris() : redirectUris, status == null ? client.getStatus() : status);
+        return client;
+    }
+
+    private static void validateScopes(String applicationCode, String scopes) {
+        if (scopes == null || scopes.isBlank()) return;
+        String prefix = applicationCode.toLowerCase(Locale.ROOT) + ":";
+        for (String scope : scopes.split("\\s+"))
+            if (!Set.of("openid", "profile", "email").contains(scope) && !scope.startsWith(prefix))
+                throw new IllegalArgumentException("OAuth scopes must be application-specific");
+    }
+
+    public record ClientRegistration(ApplicationOauthClient client, String clientSecret) {
     }
 }

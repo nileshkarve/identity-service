@@ -7,10 +7,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 public class AuditRevisionListener implements RevisionListener {
     @Override public void newRevision(Object entity) {
-        String type="SYSTEM"; UUID userId=null; String reference=MDC.get("correlationId");
+        ActorType type=ActorType.SYSTEM; UUID userId=null; String reference=MDC.get("correlationId");
         Authentication auth=SecurityContextHolder.getContext().getAuthentication();
         if(auth!=null && auth.isAuthenticated() && auth.getPrincipal() instanceof IdentityUserDetails details) {
-            type="USER"; userId=details.userId();
+            type=ActorType.USER; userId=details.userId();
         }
         ((RevInfoEntity)entity).setActor(type,userId,reference);
     }

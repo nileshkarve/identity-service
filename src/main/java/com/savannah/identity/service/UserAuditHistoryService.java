@@ -19,7 +19,7 @@ public class UserAuditHistoryService {
         return reader.getRevisions(IdentityUser.class,userId).stream()
             .map(number -> reader.findRevision(RevInfoEntity.class,number))
             .map(revision -> new RevisionView(revision.getRevision(),Instant.ofEpochMilli(revision.getRevisionTimestamp()),
-                revision.getActorType(),revision.getActorUserId(),revision.getActorReference()))
+                revision.getActorType().name(),revision.getActorUserId(),revision.getActorReference()))
             .toList();
     }
     public record RevisionView(Long revision,Instant occurredAt,String actorType,UUID actorUserId,String actorReference) {}
