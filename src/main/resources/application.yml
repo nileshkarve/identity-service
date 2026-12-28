@@ -7,10 +7,10 @@ spring:
     deserialization:
       fail-on-unknown-properties: true
   datasource:
-    url: ${DB_URL:${identity.defaults.db-url:jdbc:mysql://localhost:3306/identity-service?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC}}
-    username: ${DB_USERNAME:${identity.defaults.db-username:identity-service}}
+    url: ${DB_URL}
+    username: ${DB_USERNAME:}
     password: ${DB_PASSWORD:}
-    driver-class-name: ${identity.defaults.db-driver:com.mysql.cj.jdbc.Driver}
+    driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     open-in-view: false
     generate-ddl: false
@@ -77,14 +77,14 @@ identity:
   activation:
     token-ttl: PT24H
     resend-cooldown: PT1M
-    base-url: ${IDENTITY_ACTIVATION_BASE_URL:${identity.defaults.activation-base-url:http://localhost:8081/activate}}
+    base-url: ${IDENTITY_ACTIVATION_BASE_URL:}
   db:
-    provider: ${IDENTITY_DB_PROVIDER:mysql}
+    provider: auto
   jwt:
     local:
-      private-key-path: ${IDENTITY_JWT_PRIVATE_KEY_PATH:${identity.defaults.jwt-private-key-path:}}
-      public-key-path: ${IDENTITY_JWT_PUBLIC_KEY_PATH:${identity.defaults.jwt-public-key-path:}}
-      previous-public-key-paths: ${IDENTITY_JWT_PREVIOUS_PUBLIC_KEY_PATHS:${identity.defaults.jwt-previous-public-key-paths:}}
+      private-key-path: ${IDENTITY_JWT_PRIVATE_KEY_PATH:}
+      public-key-path: ${IDENTITY_JWT_PUBLIC_KEY_PATH:}
+      previous-public-key-paths: ${IDENTITY_JWT_PREVIOUS_PUBLIC_KEY_PATHS:}
     kms:
       base-url: ${IDENTITY_KMS_BASE_URL:https://cloudkms.googleapis.com}
       key-version: ${IDENTITY_KMS_KEY_VERSION:${identity.defaults.kms-key-version:}}
