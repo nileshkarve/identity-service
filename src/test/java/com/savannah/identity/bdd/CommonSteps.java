@@ -14,4 +14,9 @@ public class CommonSteps {
         state.setPasswordAccount(fixtures.createActivePasswordAccount(fixtures.uniqueCode(prefix),
                 fixtures.uniqueEmail(prefix), "Fixture-Password-2026!"));
     }
+
+    @Given("an active console password account is ready")
+    public void activeConsolePasswordAccountReady() {
+        state.setPasswordAccount(fixtures.createActiveConsolePasswordAccount("console-http"));
+    }
 }

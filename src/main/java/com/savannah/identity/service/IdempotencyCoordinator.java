@@ -31,6 +31,19 @@ public class IdempotencyCoordinator {
         this.leaseDuration = leaseDuration;
     }
 
+    /**
+     * Atomically claims an idempotency scope, returns a replay, or rejects conflicting work.
+     * Expired leases can be renewed only when the request fingerprint matches.
+     *
+     * @param applicationId owning application
+     * @param oauthClientId authenticated client identifier
+     * @param operation stable operation name
+     * @param key caller-provided idempotency key
+     * @param requestHash keyed request fingerprint
+     * @return acquired, replay, or in-progress decision for the caller
+     * @throws IdempotencyConflictException when the key is reused with another request or active work
+     * @throws IdempotencyAcquireRaceException when a concurrent first insert wins the unique-key race
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Decision begin(
             UUID applicationId,
@@ -85,6 +98,13 @@ public class IdempotencyCoordinator {
         return detail != null && detail.toUpperCase(java.util.Locale.ROOT).contains("UK_IDEMPOTENCY_SCOPE");
     }
 
+    /**
+     * Stores the completed HTTP response for future same-fingerprint replays.
+     *
+     * @param recordId acquired idempotency row
+     * @param responseStatus original HTTP response status
+     * @param responseBody original serialized response body
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void complete(UUID recordId, int responseStatus, String responseBody) {
         IdempotencyRecord record = records.findById(recordId).orElseThrow();
@@ -92,6 +112,7 @@ public class IdempotencyCoordinator {
         records.save(record);
     }
 
+    /** Marks an acquired idempotency operation as failed while retaining its retryable lease state. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void fail(UUID recordId) {
         records.findById(recordId).ifPresent(record -> {

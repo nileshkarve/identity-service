@@ -45,12 +45,28 @@ public class AccountActivationService {
          this.tokenTtl=tokenTtl;
         this.resendCooldown=resendCooldown;
     }
+    /**
+     * Reports whether a raw activation token belongs to a live activation challenge.
+     * The token is hashed before lookup and is never persisted or logged in plaintext.
+     *
+     * @param rawToken one-time token received from the activation link
+     * @return {@code true} only while the matching activation challenge is redeemable
+     */
     @Transactional(readOnly=true)
     public boolean validate(String rawToken) {
         if(rawToken==null || rawToken.isBlank()) return false;
         return challenges.findByTokenHash(tokens.hash(rawToken)).filter(challenge ->
             challenge.getPurpose()==ChallengePurpose.ACCOUNT_ACTIVATION && challenge.isRedeemable(Instant.now(clock))).isPresent();
     }
+    /**
+     * Redeems an activation challenge and activates only its bound application account.
+     * Password creation, challenge consumption, auth-method activation, and audit writes
+     * participate in the same transaction.
+     *
+     * @param rawToken one-time token received from the activation link
+     * @param newPassword password selected by the account owner
+     * @throws IllegalArgumentException when the token, password, identity, or account is invalid
+     */
     @Transactional
     public void activate(String rawToken,String newPassword) {
         if(rawToken==null || rawToken.isBlank() || newPassword==null || newPassword.length()<12 || newPassword.length()>128)
@@ -77,6 +93,13 @@ public class AccountActivationService {
         audit.recordSystem(AuditEventType.ACCOUNT_ACTIVATION,AuditOutcome.SUCCESS,user.getId(),account.getId(),
             account.getApplicationId(),"activation-link-redeemed");
     }
+    /**
+     * Sends a fresh activation link when an eligible pending account is outside its resend cooldown.
+     * Missing or ineligible accounts are deliberately ignored to avoid account enumeration.
+     *
+     * @param email address to look up without changing its supplied casing
+     * @param applicationCode application that owns the pending account
+     */
     @Transactional
     public void resend(String email,String applicationCode) {
         Instant now=Instant.now(clock);

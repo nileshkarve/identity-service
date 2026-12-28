@@ -78,6 +78,13 @@ public class ApplicationPasswordService {
         this.baseLockDuration = baseLockDuration;
     }
 
+    /**
+     * Creates a one-time reset challenge for an eligible active application account.
+     * Invalid and unknown account data returns without disclosing account existence.
+     *
+     * @param email global identity email as supplied by the caller
+     * @param applicationCode application whose credential may be reset
+     */
     @Transactional
     public void requestReset(String email, String applicationCode) {
         if (email == null || email.isBlank() || !email.equals(email.trim())
@@ -112,6 +119,13 @@ public class ApplicationPasswordService {
                 user.getId(), account.getId(), application.getId(), "password-reset-requested");
     }
 
+    /**
+     * Redeems a reset token and replaces the credential for its bound application account.
+     *
+     * @param rawToken one-time reset token from the email link
+     * @param newPassword proposed replacement password
+     * @return {@code true} when the challenge is consumed and the credential is updated
+     */
     @Transactional
     public boolean completeReset(String rawToken, String newPassword) {
         if (rawToken == null || rawToken.isBlank()) return false;
@@ -147,6 +161,15 @@ public class ApplicationPasswordService {
         return true;
     }
 
+    /**
+     * Changes a password after verifying ownership, account state, and the current password.
+     *
+     * @param authenticatedEmail email resolved from the authenticated principal
+     * @param applicationAccountId application account whose credential is changed
+     * @param currentPassword current plaintext password supplied for verification
+     * @param newPassword replacement plaintext password
+     * @throws BadCredentialsException when the identity, account, or current password is invalid
+     */
     @Transactional
     public void changePassword(
             String authenticatedEmail,
@@ -170,6 +193,16 @@ public class ApplicationPasswordService {
                 user.getId(), account.getId(), account.getApplicationId(), "password-changed");
     }
 
+    /**
+     * Authenticates a password for one application and persists failed-attempt lockout state.
+     *
+     * @param email global identity email
+     * @param applicationCode requested application
+     * @param rawPassword password presented by the user
+     * @param sourceIp request source address used by the rate limiter
+     * @return the active application account after successful authentication
+     * @throws BadCredentialsException for invalid credentials, lockout, or rate-limit rejection
+     */
     @Transactional(noRollbackFor = BadCredentialsException.class)
     public ApplicationAccount authenticate(String email, String applicationCode, String rawPassword, String sourceIp) {
         IdentityUser user = users.findByEmail(email).orElse(null);

@@ -58,6 +58,18 @@ public class ApplicationAccountRegistrationService {
         this.activationTtl = activationTtl;
     }
 
+    /**
+     * Registers a password account for the application mapped to an authenticated BFF client.
+     * Idempotency claims, account creation, activation email delivery, and the saved response
+     * are coordinated so retries cannot create duplicate accounts or send duplicate mail.
+     *
+     * @param authenticatedClientId registered OAuth client identifier from the authenticated request
+     * @param key client-supplied idempotency key
+     * @param request validated identity metadata; no password is accepted here
+     * @return the HTTP status and serialized registration receipt to return to the BFF
+     * @throws IllegalArgumentException when the key or registration method is invalid
+     * @throws AccessDeniedException when the client or mapped application is inactive
+     */
     @Transactional
     public RegistrationResult register(String authenticatedClientId, String key, RegistrationRequest request) {
         if (key == null || key.isBlank() || key.length() > 255) {

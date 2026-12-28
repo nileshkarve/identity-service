@@ -51,6 +51,18 @@ public class AuthSessionService {
         this.ttl = ttl;
     }
 
+    /**
+     * Authenticates an application password and issues an opaque app-scoped session reference.
+     * Bad-credential exceptions do not roll back the failed-attempt state recorded by the
+     * password service.
+     *
+     * @param email global identity email
+     * @param appCode application that owns the requested account
+     * @param password plaintext password presented by the user
+     * @param sourceIp remote address supplied by the HTTP request
+     * @return the one-time raw reference and its expiration for the HttpOnly cookie response
+     * @throws BadCredentialsException when the account cannot authenticate
+     */
     @Transactional(noRollbackFor = BadCredentialsException.class)
     public IssuedSession authenticate(String email, String appCode, String password, String sourceIp) {
         ApplicationAccount account = passwords.authenticate(email, appCode, password, sourceIp);
@@ -60,6 +72,14 @@ public class AuthSessionService {
         return issue(account.getId(), account.getApplicationId(), method.getMethodType());
     }
 
+    /**
+     * Issues a session after verifying an active application-scoped Google OIDC method.
+     *
+     * @param accountId application account authenticated by the federated callback
+     * @param appId application that must own the account
+     * @return the one-time raw reference and its expiration
+     * @throws BadCredentialsException if the account or Google method is inactive or mismatched
+     */
     @Transactional
     public IssuedSession federated(UUID accountId, UUID appId) {
         ApplicationAccount account=accounts.findById(accountId).filter(a->a.getApplicationId().equals(appId))
@@ -69,6 +89,13 @@ public class AuthSessionService {
         return issue(accountId, appId, method.getMethodType());
     }
 
+    /**
+     * Resolves an active opaque reference within one application and refreshes its use time.
+     *
+     * @param reference raw reference from the matching application cookie
+     * @param appId application that is requesting the context
+     * @return the active session, or {@code null} for missing, invalid, expired, or revoked references
+     */
     @Transactional
     public ApplicationAuthenticationSession resolve(String reference, UUID appId) {
         if (reference == null || reference.isBlank()) return null;
@@ -79,6 +106,13 @@ public class AuthSessionService {
         return session;
     }
 
+    /**
+     * Revokes an active application-scoped session reference.
+     *
+     * @param reference raw reference from the matching application cookie
+     * @param appId application that owns the reference
+     * @return {@code true} when a live session was revoked
+     */
     @Transactional
     public boolean revoke(String reference, UUID appId) {
         ApplicationAuthenticationSession session = resolve(reference, appId);

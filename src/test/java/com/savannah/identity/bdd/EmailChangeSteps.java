@@ -58,6 +58,7 @@ public class EmailChangeSteps {
                 .headers(headers -> headers.setBasicAuth(currentEmail, password))
                 .contentType(MediaType.APPLICATION_JSON).body(Map.of("newEmail", newEmail))
                 .exchange().returnResult(String.class).getStatus().value();
+        assertThat(status).as("email-change challenge response status").isEqualTo(202);
         var message = mail.latestMessageTo(newEmail);
         String url = message.getText().lines().filter(line -> line.startsWith("http")).findFirst().orElseThrow();
         String raw = URI.create(url).getRawQuery().substring("emailChangeToken=".length());

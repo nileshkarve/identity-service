@@ -154,6 +154,15 @@ public class GoogleCloudKmsJwtSigningProvider implements JwtSigningProvider {
         }
     }
 
+    /**
+     * Signs a JWT signing input with the configured Cloud KMS key version.
+     * Network and retryable service failures are retried; successful but malformed
+     * response bodies fail closed without repeating the signing operation.
+     *
+     * @param signingInput compact-JWS header and payload bytes
+     * @return raw RSA-PSS signature bytes returned by Cloud KMS
+     * @throws IllegalStateException when KMS is unavailable or returns an invalid signature
+     */
     @Override
     public byte[] sign(byte[] signingInput) {
         final byte[] digest;

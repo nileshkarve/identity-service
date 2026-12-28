@@ -91,6 +91,20 @@ public class BddFixtures {
         return new PasswordAccount(application, user, account, rawPassword);
     }
 
+    public PasswordAccount createActiveConsolePasswordAccount(String prefix) {
+        Application console = applications.findByCode(com.savannah.identity.IdentityConstants.IDENTITY_CONSOLE)
+                .orElseThrow(() -> new IllegalStateException("The identity console application was not bootstrapped"));
+        String email = uniqueEmail(prefix);
+        String rawPassword = "Console-Fixture-Password-2026!";
+        IdentityUser user = users.saveAndFlush(new IdentityUser(email, "BDD Console User", null));
+        ApplicationAccount account = accounts.saveAndFlush(
+                new ApplicationAccount(user.getId(), console.getId(), ApplicationAccountStatus.ACTIVE));
+        authMethods.saveAndFlush(new ApplicationAccountAuthMethod(account.getId(), "PASSWORD", EntityStatus.ACTIVE));
+        credentials.saveAndFlush(new ApplicationPasswordCredential(account.getId(),
+                passwordEncoder.encode(rawPassword), Instant.now()));
+        return new PasswordAccount(console, user, account, rawPassword);
+    }
+
     public String extractLinkToken(String message, String parameter) {
         String link = message.lines().filter(line -> line.startsWith("http")).findFirst().orElseThrow();
         String query = URI.create(link).getRawQuery();

@@ -48,5 +48,6 @@ identity:
   bootstrap:
     admin-email: bdd-admin@identity.test
   activation:
+    base-url: ${identity.defaults.activation-base-url}
     token-ttl: PT24H
     resend-cooldown: PT1S

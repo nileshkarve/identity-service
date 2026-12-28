@@ -16,6 +16,14 @@ public class AuthenticatedIdentityResolver {
         this.users = users;
     }
 
+    /**
+     * Resolves the global identity represented by a Spring Security authentication.
+     * Identity UUIDs are taken from the database-backed principal or validated JWT subject.
+     *
+     * @param authentication authenticated request context
+     * @return stable identity identifier and email address
+     * @throws AccessDeniedException when the principal cannot be tied to an identity
+     */
     public Identity resolve(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
             throw new AccessDeniedException("Authenticated identity required");
@@ -46,6 +54,14 @@ public class AuthenticatedIdentityResolver {
         return null;
     }
 
+    /**
+     * Resolves the OAuth client identifier for authenticated client-credentials requests.
+     * JWT client_id is preferred, then the JWT subject, then the authentication name.
+     *
+     * @param authentication authenticated OAuth client context
+     * @return the client identifier used to scope internal operations
+     * @throws AccessDeniedException when no authenticated client is available
+     */
     public String authenticatedClientId(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
             throw new AccessDeniedException("Authenticated client required");
