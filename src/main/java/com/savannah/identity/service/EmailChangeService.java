@@ -1,12 +1,12 @@
 package com.savannah.identity.service;
 
-import com.savannah.identity.domain.AuditEventType;
-import com.savannah.identity.domain.AuditOutcome;
-import com.savannah.identity.domain.ChallengePurpose;
-import com.savannah.identity.domain.ChallengeStatus;
-import com.savannah.identity.domain.EntityStatus;
-import com.savannah.identity.domain.IdentityChallenge;
-import com.savannah.identity.domain.IdentityUser;
+import com.savannah.identity.entity.AuditEventType;
+import com.savannah.identity.entity.AuditOutcome;
+import com.savannah.identity.entity.ChallengePurpose;
+import com.savannah.identity.entity.ChallengeStatus;
+import com.savannah.identity.entity.EntityStatus;
+import com.savannah.identity.entity.IdentityChallenge;
+import com.savannah.identity.entity.IdentityUser;
 import com.savannah.identity.repository.IdentityChallengeRepository;
 import com.savannah.identity.repository.IdentityUserRepository;
 import java.time.Clock;
@@ -21,13 +21,13 @@ public class EmailChangeService {
     private final IdentityUserRepository users;
     private final IdentityChallengeRepository challenges;
     private final ChallengeTokenService tokens;
-    private final ActivationEmailService email;
+    private final IdentityEmailService email;
     private final SecurityAuditService audit;
     private final Clock clock;
     private final Duration ttl;
 
     public EmailChangeService(IdentityUserRepository users, IdentityChallengeRepository challenges,
-            ChallengeTokenService tokens, ActivationEmailService email, SecurityAuditService audit, Clock clock,
+            ChallengeTokenService tokens, IdentityEmailService email, SecurityAuditService audit, Clock clock,
             @Value("${identity.challenge.email-change-ttl:PT30M}") Duration ttl) {
         this.users = users;
         this.challenges = challenges;
@@ -44,10 +44,10 @@ public class EmailChangeService {
                 || !newEmail.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
             throw new IllegalArgumentException("A valid new email address is required");
         }
-        IdentityUser user = users.findByEmailIgnoreCase(authenticatedEmail)
+        IdentityUser user = users.findByEmail(authenticatedEmail)
                 .filter(value -> value.getStatus() == EntityStatus.ACTIVE)
                 .orElseThrow(() -> new IllegalArgumentException("Authenticated identity was not found"));
-        users.findByEmailIgnoreCase(newEmail).filter(existing -> !existing.getId().equals(user.getId()))
+        users.findByEmail(newEmail).filter(existing -> !existing.getId().equals(user.getId()))
                 .ifPresent(existing -> { throw new IllegalStateException("Email address is already in use"); });
         if (user.getEmail().equalsIgnoreCase(newEmail)) {
             throw new IllegalArgumentException("New email address must differ from the current address");
@@ -67,7 +67,7 @@ public class EmailChangeService {
 
     @Transactional
     public boolean complete(String authenticatedEmail, String rawToken) {
-        IdentityUser user = users.findByEmailIgnoreCase(authenticatedEmail)
+        IdentityUser user = users.findByEmail(authenticatedEmail)
                 .filter(value -> value.getStatus() == EntityStatus.ACTIVE)
                 .orElseThrow(() -> new IllegalArgumentException("Authenticated identity was not found"));
         IdentityChallenge challenge = challenges.findByTokenHashForUpdate(tokens.hash(rawToken))
@@ -82,7 +82,7 @@ public class EmailChangeService {
             return false;
         }
         String targetEmail = challenge.getTargetEmail();
-        users.findByEmailIgnoreCase(targetEmail).filter(existing -> !existing.getId().equals(user.getId()))
+        users.findByEmail(targetEmail).filter(existing -> !existing.getId().equals(user.getId()))
                 .ifPresent(existing -> { throw new IllegalStateException("Email address is already in use"); });
         user.changeEmail(targetEmail, now);
         challenge.consume(now);

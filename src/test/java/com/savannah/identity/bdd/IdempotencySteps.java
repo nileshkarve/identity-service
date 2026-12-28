@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.savannah.identity.service.IdempotencyConflictException;
 import com.savannah.identity.service.IdempotencyCoordinator;
-import com.savannah.identity.domain.Application;
+import com.savannah.identity.entity.Application;
 import com.savannah.identity.repository.ApplicationRepository;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;

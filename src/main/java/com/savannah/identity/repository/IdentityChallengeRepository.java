@@ -1,7 +1,7 @@
 package com.savannah.identity.repository;
-import com.savannah.identity.domain.ChallengePurpose;
-import com.savannah.identity.domain.ChallengeStatus;
-import com.savannah.identity.domain.IdentityChallenge;
+import com.savannah.identity.entity.ChallengePurpose;
+import com.savannah.identity.entity.ChallengeStatus;
+import com.savannah.identity.entity.IdentityChallenge;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;

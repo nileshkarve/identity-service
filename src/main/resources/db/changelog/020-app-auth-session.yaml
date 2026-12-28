@@ -1,0 +1,84 @@
+databaseChangeLog:
+  - changeSet:
+      id: 020-app-auth-session
+      author: identity-platform
+      changes:
+        - addUniqueConstraint:
+            tableName: APPLICATION_ACCOUNT
+            columnNames: ID, APPLICATION_ID
+            constraintName: UK_APP_ACCT_ID_APP
+        - createTable:
+            tableName: APP_AUTH_SESSION
+            columns:
+              - column:
+                  name: ID
+                  type: ${UUID}
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: PK_APP_AUTH_SESSION
+                    nullable: false
+              - column:
+                  name: CREATED_AT
+                  type: ${TIMESTAMP}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: UPDATED_AT
+                  type: ${TIMESTAMP}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: APPLICATION_ACCOUNT_ID
+                  type: ${UUID}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: APPLICATION_ID
+                  type: ${UUID}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: SESSION_REFERENCE_HASH
+                  type: ${HASH_SHA256}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: AUTH_METHOD
+                  type: ${VARCHAR_32}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: EXPIRES_AT
+                  type: ${TIMESTAMP}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: REVOKED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: LAST_USED_AT
+                  type: ${TIMESTAMP}
+        - addUniqueConstraint:
+            tableName: APP_AUTH_SESSION
+            columnNames: APPLICATION_ID, SESSION_REFERENCE_HASH
+            constraintName: UK_APP_AUTH_SESS_REF
+        - createIndex:
+            tableName: APP_AUTH_SESSION
+            indexName: IDX_APP_AUTH_SESS_EXP
+            columns:
+              - column:
+                  name: APPLICATION_ACCOUNT_ID
+              - column:
+                  name: EXPIRES_AT
+        - createIndex:
+            tableName: APP_AUTH_SESSION
+            indexName: IDX_APP_AUTH_EXP
+            columns:
+              - column:
+                  name: EXPIRES_AT
+        - addForeignKeyConstraint:
+            baseTableName: APP_AUTH_SESSION
+            baseColumnNames: APPLICATION_ACCOUNT_ID, APPLICATION_ID
+            referencedTableName: APPLICATION_ACCOUNT
+            referencedColumnNames: ID, APPLICATION_ID
+            constraintName: FK_APP_AUTH_SESS_ACCT

@@ -1,7 +1,7 @@
 package com.savannah.identity.repository;
 
-import com.savannah.identity.domain.ExternalIdentity;
-import com.savannah.identity.domain.ExternalIdentityKeyHasher;
+import com.savannah.identity.entity.ExternalIdentity;
+import com.savannah.identity.entity.ExternalIdentityKeyHasher;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;

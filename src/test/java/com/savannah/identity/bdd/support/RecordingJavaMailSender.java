@@ -16,16 +16,24 @@ public class RecordingJavaMailSender extends JavaMailSenderImpl {
         messages.add(copy);
         history.add(new SimpleMailMessage(message));
     }
-    @Override public void send(SimpleMailMessage[] batch) { for(SimpleMailMessage message:batch) send(message); }
+    @Override public void send(SimpleMailMessage[] batch) { for(SimpleMailMessage message:batch) send(message);
+    }
     @Override public void send(MimeMessage message) {
         if(failNext.compareAndSet(true,false)) throw new MailSendException("Simulated SMTP outage");
         throw new UnsupportedOperationException("BDD mail recorder accepts SimpleMailMessage only");
     }
-    @Override public void send(MimeMessage[] batch) { for(MimeMessage message:batch) send(message); }
-    public void failNextSend() { messages.clear(); failNext.set(true); }
-    public void clear() { messages.clear(); failNext.set(false); }
-    public boolean activationEmailSent() { return !messages.isEmpty(); }
-    public int messageCount() { return messages.size(); }
+    @Override public void send(MimeMessage[] batch) { for(MimeMessage message:batch) send(message);
+    }
+    public void failNextSend() { messages.clear();
+     failNext.set(true);
+    }
+    public void clear() { messages.clear();
+     failNext.set(false);
+    }
+    public boolean activationEmailSent() { return !messages.isEmpty();
+    }
+    public int messageCount() { return messages.size();
+    }
     public boolean sentTo(String recipient) {
         return history.stream().anyMatch(message -> java.util.Arrays.asList(message.getTo()).contains(recipient));
     }

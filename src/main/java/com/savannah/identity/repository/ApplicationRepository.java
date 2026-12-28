@@ -1,5 +1,5 @@
 package com.savannah.identity.repository;
-import com.savannah.identity.domain.Application;
+import com.savannah.identity.entity.Application;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;

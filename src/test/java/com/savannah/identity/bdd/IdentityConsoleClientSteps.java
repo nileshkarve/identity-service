@@ -13,10 +13,12 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 public class IdentityConsoleClientSteps {
     @Autowired RegisteredClientRepository clients;
     @Value("${identity.oauth2.console-redirect-uri}") String redirectUri;
+    @Value("${identity.oauth2.issuer}") String issuer;
     private org.springframework.security.oauth2.server.authorization.client.RegisteredClient client;
 
     @When("I inspect the Identity Console OAuth client")
-    public void inspectConsoleClient() { client=clients.findByClientId("identity-console"); }
+    public void inspectConsoleClient() { client=clients.findByClientId("identity-console");
+    }
 
     @Then("it is a public authorization-code client with S256 PKCE and the configured redirect URI")
     public void verifyConsoleClient() {
@@ -25,6 +27,7 @@ public class IdentityConsoleClientSteps {
         assertThat(client.getClientAuthenticationMethods()).containsExactly(ClientAuthenticationMethod.NONE);
         assertThat(client.getAuthorizationGrantTypes()).contains(AuthorizationGrantType.AUTHORIZATION_CODE,AuthorizationGrantType.REFRESH_TOKEN);
         assertThat(client.getClientSettings().isRequireProofKey()).isTrue();
-        assertThat(client.getRedirectUris()).containsExactly(redirectUri);
+        assertThat(client.getRedirectUris()).containsExactlyInAnyOrder(redirectUri,
+                issuer + "/swagger-ui/oauth2-redirect.html");
     }
 }

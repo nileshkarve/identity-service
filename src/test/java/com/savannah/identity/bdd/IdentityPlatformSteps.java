@@ -1,7 +1,7 @@
 package com.savannah.identity.bdd;
 import static org.assertj.core.api.Assertions.assertThat;
 import com.savannah.identity.bdd.support.RecordingJavaMailSender;
-import com.savannah.identity.domain.*;
+import com.savannah.identity.entity.*;
 import com.savannah.identity.repository.*;
 import io.cucumber.java.en.*;
 import java.util.Map;
@@ -33,8 +33,8 @@ public class IdentityPlatformSteps {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM APPLICATION WHERE CODE='IDENTITY_CONSOLE'",Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT CODE FROM APPLICATION WHERE CODE='IDENTITY_CONSOLE'",String.class)).isEqualTo("IDENTITY_CONSOLE");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM IDENTITY_ROLE",Integer.class)).isEqualTo(2);
-        assertThat(users.findByEmailIgnoreCase(adminEmail)).isPresent();
-        IdentityUser admin=users.findByEmailIgnoreCase(adminEmail).orElseThrow();
+        assertThat(users.findByEmail(adminEmail)).isPresent();
+        IdentityUser admin=users.findByEmail(adminEmail).orElseThrow();
         Application console=applications.findByCode("IDENTITY_CONSOLE").orElseThrow();
         ApplicationAccount account=accounts.findByIdentityUserIdAndApplicationId(admin.getId(),console.getId()).orElseThrow();
         assertThat(account.getStatus()).isEqualTo(ApplicationAccountStatus.PENDING_VERIFICATION);
@@ -57,7 +57,7 @@ public class IdentityPlatformSteps {
     }
     @Then("the administrator can inspect the user's Envers revision history")
     public void inspectAuditHistory() {
-        IdentityUser admin=users.findByEmailIgnoreCase(adminEmail).orElseThrow();
+        IdentityUser admin=users.findByEmail(adminEmail).orElseThrow();
         client.get().uri("/api/v1/admin/users/{id}/history",admin.getId())
             .headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD)).exchange().expectStatus().isOk();
     }
@@ -77,7 +77,7 @@ public class IdentityPlatformSteps {
     @Then("the password-bearing creation request is rejected without creating the account")
     public void passwordBearingRequestRejected() {
         assertThat(lastStatus).isEqualTo(400);
-        assertThat(users.findByEmailIgnoreCase("password-field@identity.test")).isEmpty();
+        assertThat(users.findByEmail("password-field@identity.test")).isEmpty();
     }
     @When("the administrator creates a console user and the user activates the account")
     public void createAndActivateServiceUser() {
@@ -114,7 +114,7 @@ public class IdentityPlatformSteps {
     @Then("the failed registration leaves no orphaned identity or activation email")
     public void verifyMailRollback() {
         assertThat(lastStatus).isEqualTo(500);
-        assertThat(users.findByEmailIgnoreCase(ROLLBACK_EMAIL)).isEmpty();
+        assertThat(users.findByEmail(ROLLBACK_EMAIL)).isEmpty();
         assertThat(mail.activationEmailSent()).isFalse();
     }
     @When("the administrator creates a user with mixed-case email and a valid E.164 mobile number")
@@ -127,7 +127,7 @@ public class IdentityPlatformSteps {
     @Then("the original email casing is preserved and case-insensitive duplicates and invalid input are rejected")
     public void assertEmailAndMobileRules() {
         assertThat(lastStatus).isEqualTo(202);
-        assertThat(users.findByEmailIgnoreCase("mixed.case@identity.test").orElseThrow().getEmail()).isEqualTo("Mixed.Case@Identity.Test");
+        assertThat(users.findByEmail("mixed.case@identity.test").orElseThrow().getEmail()).isEqualTo("Mixed.Case@Identity.Test");
         client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON).body(Map.of("email","mixed.case@identity.test","displayName","Duplicate"))
             .exchange().expectStatus().is4xxClientError();
@@ -142,7 +142,8 @@ public class IdentityPlatformSteps {
     public void resendUnknownEmail() {
         var response=client.post().uri("/api/v1/public/activations/resend").contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("email","unknown@identity.test","applicationCode","SAVANNAH")).exchange().returnResult(String.class);
-        lastStatus=response.getStatus().value(); capturedResponse=response.getResponseBody();
+        lastStatus=response.getStatus().value();
+        capturedResponse=response.getResponseBody();
     }
     @Then("the response is accepted without revealing whether the email exists")
     public void genericResendAccepted() {
@@ -155,7 +156,8 @@ public class IdentityPlatformSteps {
         var result=client.post().uri("/api/v1/public/activations").header("Accept-Language","hi")
             .contentType(MediaType.APPLICATION_JSON).body(Map.of("token","tampered-token","newPassword",ADMIN_PASSWORD))
             .exchange().returnResult(String.class);
-        lastStatus=result.getStatus().value(); capturedResponse=result.getResponseBody();
+        lastStatus=result.getStatus().value();
+        capturedResponse=result.getResponseBody();
     }
     @Then("the validation problem response is localized in Hindi")
     public void assertHindiValidation() {

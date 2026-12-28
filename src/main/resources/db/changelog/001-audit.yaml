@@ -17,11 +17,13 @@ databaseChangeLog:
               - column:
                   name: REVTSTMP
                   type: ${LONG}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: ACTOR_TYPE
                   type: ${AUDIT_ACTOR_TYPE}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: ACTOR_USER_ID
                   type: ${UUID}
@@ -39,11 +41,15 @@ databaseChangeLog:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { primaryKey: true, primaryKeyName: PK_IDENTITY_AUDIT_EVENT, nullable: false }
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: PK_IDENTITY_AUDIT_EVENT
+                    nullable: false
               - column:
                   name: ACTOR_TYPE
                   type: ${AUDIT_ACTOR_TYPE}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: ACTOR_USER_ID
                   type: ${UUID}
@@ -59,15 +65,42 @@ databaseChangeLog:
               - column:
                   name: EVENT_TYPE
                   type: ${VARCHAR_64}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: OUTCOME
                   type: ${VARCHAR_32}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: OCCURRED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: SAFE_METADATA
                   type: ${VARCHAR_4000}
+        - createIndex:
+            tableName: IDENTITY_AUDIT_EVENT
+            indexName: IDX_AUDIT_EVENT_USER_TIME
+            columns:
+              - column:
+                  name: ACTOR_USER_ID
+              - column:
+                  name: OCCURRED_AT
+        - createIndex:
+            tableName: IDENTITY_AUDIT_EVENT
+            indexName: IDX_AUDIT_EVENT_APP_TIME
+            columns:
+              - column:
+                  name: APPLICATION_ID
+              - column:
+                  name: OCCURRED_AT
+        - createIndex:
+            tableName: IDENTITY_AUDIT_EVENT
+            indexName: IDX_AUDIT_EVENT_TYPE_TIME
+            columns:
+              - column:
+                  name: EVENT_TYPE
+              - column:
+                  name: OCCURRED_AT

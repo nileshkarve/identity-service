@@ -1,6 +1,6 @@
 package com.savannah.identity.service;
 
-import com.savannah.identity.domain.*;
+import com.savannah.identity.entity.*;
 import com.savannah.identity.repository.ApplicationOauthClientRepository;
 import com.savannah.identity.repository.ApplicationRepository;
 
@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
-import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+import org.springframework.security.oauth2.server.authorization.client.JdbcRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
 
@@ -25,20 +25,23 @@ import org.springframework.beans.factory.annotation.Value;
 public class ApplicationService {
     private final ApplicationRepository applications;
     private final ApplicationOauthClientRepository clients;
-    private final RegisteredClientRepository registeredClients;
+    private final JdbcRegisteredClientRepository registeredClients;
     private final PasswordEncoder encoder;
     private final Duration accessTokenTtl;
     private final String consoleRedirectUri;
+    private final String consoleAdditionalRedirectUris;
 
     public ApplicationService(ApplicationRepository applications, ApplicationOauthClientRepository clients,
-                              RegisteredClientRepository registeredClients, PasswordEncoder encoder,
+                              JdbcRegisteredClientRepository registeredClients, PasswordEncoder encoder,
                               @Value("${identity.oauth2.access-token-ttl:PT5M}") Duration accessTokenTtl,
-                              @Value("${identity.oauth2.console-redirect-uri:http://localhost:3000/oauth/callback}") String consoleRedirectUri) {
+                              @Value("${identity.oauth2.console-redirect-uri:http://localhost:3000/oauth/callback}") String consoleRedirectUri,
+                              @Value("${identity.oauth2.console-additional-redirect-uris:}") String consoleAdditionalRedirectUris) {
         this.applications = applications;
         this.clients = clients;
         this.registeredClients = registeredClients;
         this.encoder = encoder;
         this.consoleRedirectUri = consoleRedirectUri;
+        this.consoleAdditionalRedirectUris = consoleAdditionalRedirectUris;
         if (accessTokenTtl.isNegative() || accessTokenTtl.isZero() || accessTokenTtl.compareTo(Duration.ofMinutes(10)) > 0)
             throw new IllegalStateException("OAuth access token TTL must be between 0 and 10 minutes");
         this.accessTokenTtl = accessTokenTtl;
@@ -46,16 +49,24 @@ public class ApplicationService {
 
     @Transactional
     public void seedConsole() {
-        applications.findByCode("IDENTITY_CONSOLE").orElseGet(() -> applications.save(new Application("IDENTITY_CONSOLE", "Identity Service Console")));
+        applications.findByCode(com.savannah.identity.IdentityConstants.IDENTITY_CONSOLE).orElseGet(() -> applications.save(new Application(com.savannah.identity.IdentityConstants.IDENTITY_CONSOLE, "Identity Service Console")));
     }
 
     @Transactional
     public void seedConsoleClient() {
-        Application console = applications.findByCode("IDENTITY_CONSOLE").orElseThrow();
+        Application console = applications.findByCode(com.savannah.identity.IdentityConstants.IDENTITY_CONSOLE).orElseThrow();
         RegisteredClient existing = registeredClients.findByClientId("identity-console");
         RegisteredClient.Builder builder = existing == null
                 ? RegisteredClient.withId(UUID.randomUUID().toString()).clientId("identity-console")
                 : RegisteredClient.from(existing);
+        java.util.LinkedHashSet<String> redirectUris = new java.util.LinkedHashSet<>();
+        redirectUris.add(consoleRedirectUri);
+        if (consoleAdditionalRedirectUris != null && !consoleAdditionalRedirectUris.isBlank()) {
+            for (String uri : consoleAdditionalRedirectUris.split(",")) {
+                if (!uri.isBlank()) redirectUris.add(uri.trim());
+            }
+        }
+        String storedRedirectUris = String.join(",", redirectUris);
         RegisteredClient client = builder.clientName("Identity Service Console").clientSecret(null)
                 .clientAuthenticationMethods(methods -> {
                     methods.clear();
@@ -68,7 +79,7 @@ public class ApplicationService {
                 })
                 .redirectUris(uris -> {
                     uris.clear();
-                    uris.add(consoleRedirectUri);
+                    uris.addAll(redirectUris);
                 })
                 .scopes(scopes -> {
                     scopes.clear();
@@ -79,9 +90,9 @@ public class ApplicationService {
         registeredClients.save(client);
         ApplicationOauthClient mapping = clients.findByClientId(client.getClientId()).orElse(null);
         if (mapping == null)
-            clients.save(new ApplicationOauthClient(console.getId(), client.getClientId(), "PUBLIC_SPA", "openid profile email identity:console", consoleRedirectUri));
+            clients.save(new ApplicationOauthClient(console.getId(), client.getClientId(), "PUBLIC_SPA", "openid profile email identity:console", storedRedirectUris));
         else
-            mapping.update("PUBLIC_SPA", "openid profile email identity:console", consoleRedirectUri, EntityStatus.ACTIVE);
+            mapping.update("PUBLIC_SPA", "openid profile email identity:console", storedRedirectUris, EntityStatus.ACTIVE);
     }
 
     @Transactional(readOnly = true)
@@ -100,16 +111,11 @@ public class ApplicationService {
     }
 
     @Transactional
-    public Application update(String code, String name, EntityStatus status) {
-        Application app = applications.findByCode(code).orElseThrow(() -> new IllegalArgumentException("Application not found"));
-        if (name == null || name.isBlank()) throw new IllegalArgumentException("Application name is required");
-        app.update(name.trim(), status == null ? app.getStatus() : status);
-        return app;
-    }
-
-    @Transactional
     public Application update(String code, String name, EntityStatus status, Boolean googleOidcEnabled) {
-        Application application = update(code, name, status);
+        Application application = applications.findByCode(code)
+                .orElseThrow(() -> new IllegalArgumentException("Application not found"));
+        if (name == null || name.isBlank()) throw new IllegalArgumentException("Application name is required");
+        application.update(name.trim(), status == null ? application.getStatus() : status);
         if (googleOidcEnabled != null) application.setGoogleOidcEnabled(googleOidcEnabled);
         return application;
     }
@@ -135,6 +141,9 @@ public class ApplicationService {
             for (String uri : redirectUris.split("\\s*,\\s*")) registration.redirectUri(uri);
             registration.authorizationGrantType(org.springframework.security.oauth2.core.AuthorizationGrantType.AUTHORIZATION_CODE)
                     .authorizationGrantType(org.springframework.security.oauth2.core.AuthorizationGrantType.REFRESH_TOKEN);
+            if ("CONFIDENTIAL_BFF".equalsIgnoreCase(clientType)) {
+                registration.authorizationGrantType(org.springframework.security.oauth2.core.AuthorizationGrantType.CLIENT_CREDENTIALS);
+            }
         } else
             registration.authorizationGrantType(org.springframework.security.oauth2.core.AuthorizationGrantType.CLIENT_CREDENTIALS);
         if (scopes != null) for (String scope : scopes.split("\\s+")) if (!scope.isBlank()) registration.scope(scope);
@@ -147,11 +156,6 @@ public class ApplicationService {
     public List<ApplicationOauthClient> listClients(String code) {
         Application app = applications.findByCode(code).orElseThrow(() -> new IllegalArgumentException("Application not found"));
         return clients.findByApplicationId(app.getId());
-    }
-
-    @Transactional
-    public ApplicationOauthClient updateClient(String code, String clientId, String clientType, String scopes, EntityStatus status) {
-        return updateClient(code, clientId, clientType, scopes, null, status);
     }
 
     @Transactional

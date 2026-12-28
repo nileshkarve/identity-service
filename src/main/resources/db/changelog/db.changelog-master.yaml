@@ -11,3 +11,7 @@ databaseChangeLog:
       file: db/changelog/004-idempotency.yaml
   - include:
       file: db/changelog/005-application-login-rate-limit.yaml
+  - include:
+      file: db/changelog/020-app-auth-session.yaml
+  - include:
+      file: db/changelog/021-spring-oauth2-tables.yaml

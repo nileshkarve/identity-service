@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 @Configuration
 @EnableJpaAuditing(dateTimeProviderRef="utcDateTimeProvider")
 public class JpaAuditingConfig {
-    @Bean Clock utcClock() { return Clock.systemUTC(); }
-    @Bean DateTimeProvider utcDateTimeProvider(Clock clock) { return () -> Optional.of(Instant.now(clock)); }
+    @Bean Clock utcClock() { return Clock.systemUTC();
+    }
+    @Bean DateTimeProvider utcDateTimeProvider(Clock clock) { return () -> Optional.of(Instant.now(clock));
+    }
 }

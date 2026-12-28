@@ -1,8 +1,10 @@
 package com.savannah.identity.service;
 
+import com.savannah.identity.dto.RegistrationRequest;
+
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
-import com.savannah.identity.domain.*;
+import com.savannah.identity.entity.*;
 import com.savannah.identity.repository.*;
 import java.time.Clock;
 import java.time.Duration;
@@ -24,7 +26,7 @@ public class ApplicationAccountRegistrationService {
     private final IdentityChallengeRepository challenges;
     private final ApplicationAccountAuthMethodRepository authMethods;
     private final ChallengeTokenService tokens;
-    private final ActivationEmailService email;
+    private final IdentityEmailService email;
     private final SecurityAuditService audit;
     private final IdempotencyCoordinator idempotency;
     private final RegistrationFingerprint fingerprints;
@@ -36,7 +38,7 @@ public class ApplicationAccountRegistrationService {
             ApplicationRepository applications, IdentityUserRepository users,
             ApplicationAccountRepository accounts, IdentityChallengeRepository challenges,
             ApplicationAccountAuthMethodRepository authMethods, ChallengeTokenService tokens,
-            ActivationEmailService email, SecurityAuditService audit,
+            IdentityEmailService email, SecurityAuditService audit,
             IdempotencyCoordinator idempotency, RegistrationFingerprint fingerprints,
             ObjectMapper mapper, Clock clock,
             @Value("${identity.activation.token-ttl:PT24H}") Duration activationTtl) {
@@ -61,7 +63,7 @@ public class ApplicationAccountRegistrationService {
         if (key == null || key.isBlank() || key.length() > 255) {
             throw new IllegalArgumentException("A valid Idempotency-Key header is required");
         }
-        if (!"PASSWORD".equals(request.authMethod())) {
+        if (!com.savannah.identity.IdentityConstants.PASSWORD.equals(request.authMethod())) {
             throw new IllegalArgumentException("Only PASSWORD registration is supported by this endpoint");
         }
         ApplicationOauthClient client = clients.findByClientId(authenticatedClientId)
@@ -90,7 +92,7 @@ public class ApplicationAccountRegistrationService {
         }
         try {
             Instant now = Instant.now(clock);
-            IdentityUser user = users.findByEmailIgnoreCase(request.email())
+            IdentityUser user = users.findByEmail(request.email())
                     .orElseGet(() -> users.save(new IdentityUser(request.email(), request.displayName(), request.mobileNumber())));
             if (user.getStatus() != EntityStatus.ACTIVE) {
                 throw new IllegalStateException("Identity is not available for registration");
@@ -99,7 +101,7 @@ public class ApplicationAccountRegistrationService {
                 throw new IllegalStateException("An account already exists for this application");
             }
             ApplicationAccount account = accounts.save(new ApplicationAccount(user.getId(), application.getId(), now));
-            authMethods.save(new ApplicationAccountAuthMethod(account.getId(), "PASSWORD", EntityStatus.DISABLED));
+            authMethods.save(new ApplicationAccountAuthMethod(account.getId(), com.savannah.identity.IdentityConstants.PASSWORD, EntityStatus.DISABLED));
             String token = tokens.createToken();
             challenges.save(new IdentityChallenge(user.getId(), account.getId(), ChallengePurpose.ACCOUNT_ACTIVATION,
                     user.getEmail(), tokens.hash(token), now.plus(activationTtl)));
@@ -129,7 +131,6 @@ public class ApplicationAccountRegistrationService {
         }
     }
 
-    public record RegistrationRequest(String email, String displayName, String mobileNumber, String authMethod) {}
     public record RegistrationReceipt(UUID applicationAccountId, ApplicationAccountStatus status,
             boolean activationEmailSent) {}
     public record RegistrationResult(int status, String body) {}

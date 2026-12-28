@@ -1,33 +1,30 @@
 server:
-  port: 8081
   servlet:
     context-path: /uat
-spring:
-  security:
-    oauth2:
-      client:
-        registration:
-          google:
-            client-id: ${GOOGLE_OIDC_CLIENT_ID}
-            client-secret: ${GOOGLE_OIDC_CLIENT_SECRET}
-        provider:
-          google:
-            issuer-uri: ${GOOGLE_OIDC_ISSUER:https://accounts.google.com}
-  datasource:
-    url: jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/identity-service-uat?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC
-    username: ${DB_USERNAME:identity-service-uat}
-    password: ${IDENTITY_DB_UAT_PASSWORD:}
-    driver-class-name: com.mysql.cj.jdbc.Driver
+
 identity:
   oauth2:
-    issuer: ${IDENTITY_ISSUER_URL:https://identity-uat.savannah.com/uat}
-    access-token-ttl: ${IDENTITY_OAUTH_ACCESS_TOKEN_TTL:PT5M}
-    console-redirect-uri: ${IDENTITY_CONSOLE_OAUTH_REDIRECT_URI}
-  jwt:
-    kms:
-      base-url: ${IDENTITY_KMS_BASE_URL:https://cloudkms.googleapis.com}
-      key-version: ${IDENTITY_KMS_KEY_VERSION}
+    console-additional-redirect-uris: ${identity.oauth2.issuer}/swagger-ui/oauth2-redirect.html
+  defaults:
+    issuer: https://identity-uat.savannah.com/uat
+    db-url: jdbc:mysql://identity-uat-db:3306/identity-service-uat?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC
+    db-username: identity-service-uat
+    db-driver: com.mysql.cj.jdbc.Driver
+    console-redirect-uri: https://identity-console-uat.savannah.com/oauth/callback
+    activation-base-url: https://identity-uat.savannah.com/uat/activate
+    jwt-private-key-path: ""
+    jwt-public-key-path: ""
+    jwt-previous-public-key-paths: ""
+    kms-key-version: ""
+    kms-previous-key-versions: ""
   db:
-    provider: ${IDENTITY_DB_PROVIDER:mysql}
-  activation:
-    base-url: ${IDENTITY_ACTIVATION_BASE_URL}
+    provider: mysql
+
+springdoc:
+  swagger-ui:
+    csrf:
+      enabled: true
+    oauth:
+      client-id: identity-console
+      use-pkce-with-authorization-code-grant: true
+      scopes: openid profile email identity:console

@@ -1,0 +1,219 @@
+databaseChangeLog:
+  - changeSet:
+      id: 021-spring-oauth2-tables
+      author: identity-platform
+      changes:
+        - createTable:
+            tableName: OAUTH2_REGISTERED_CLIENT
+            columns:
+              - column:
+                  name: ID
+                  type: ${VARCHAR_100}
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: PK_OAUTH_REG_CLIENT
+                    nullable: false
+              - column:
+                  name: CLIENT_ID
+                  type: ${VARCHAR_100}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: CLIENT_ID_ISSUED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: CLIENT_SECRET
+                  type: ${VARCHAR_200}
+              - column:
+                  name: CLIENT_SECRET_EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: CLIENT_NAME
+                  type: ${VARCHAR_200}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: CLIENT_AUTHENTICATION_METHODS
+                  type: ${VARCHAR_1000}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: AUTHORIZATION_GRANT_TYPES
+                  type: ${VARCHAR_1000}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: REDIRECT_URIS
+                  type: ${VARCHAR_1000}
+              - column:
+                  name: POST_LOGOUT_REDIRECT_URIS
+                  type: ${VARCHAR_1000}
+              - column:
+                  name: SCOPES
+                  type: ${VARCHAR_1000}
+              - column:
+                  name: CLIENT_SETTINGS
+                  type: ${VARCHAR_2000}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: TOKEN_SETTINGS
+                  type: ${VARCHAR_2000}
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: OAUTH2_REGISTERED_CLIENT
+            columnNames: CLIENT_ID
+            constraintName: UK_OAUTH_REG_CLIENT_ID
+        - createTable:
+            tableName: OAUTH2_AUTHORIZATION
+            columns:
+              - column:
+                  name: ID
+                  type: ${VARCHAR_100}
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: PK_OAUTH_AUTH
+                    nullable: false
+              - column:
+                  name: REGISTERED_CLIENT_ID
+                  type: ${VARCHAR_100}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: PRINCIPAL_NAME
+                  type: ${VARCHAR_200}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: AUTHORIZATION_GRANT_TYPE
+                  type: ${VARCHAR_100}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: AUTHORIZED_SCOPES
+                  type: ${VARCHAR_1000}
+              - column:
+                  name: ATTRIBUTES
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: STATE
+                  type: ${VARCHAR_500}
+              - column:
+                  name: AUTHORIZATION_CODE_VALUE
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: AUTHORIZATION_CODE_ISSUED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: AUTHORIZATION_CODE_EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: AUTHORIZATION_CODE_METADATA
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: ACCESS_TOKEN_VALUE
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: ACCESS_TOKEN_ISSUED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: ACCESS_TOKEN_EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: ACCESS_TOKEN_METADATA
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: ACCESS_TOKEN_TYPE
+                  type: ${VARCHAR_100}
+              - column:
+                  name: ACCESS_TOKEN_SCOPES
+                  type: ${VARCHAR_1000}
+              - column:
+                  name: OIDC_ID_TOKEN_VALUE
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: OIDC_ID_TOKEN_ISSUED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: OIDC_ID_TOKEN_EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: OIDC_ID_TOKEN_METADATA
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: REFRESH_TOKEN_VALUE
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: REFRESH_TOKEN_ISSUED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: REFRESH_TOKEN_EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: REFRESH_TOKEN_METADATA
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: USER_CODE_VALUE
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: USER_CODE_ISSUED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: USER_CODE_EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: USER_CODE_METADATA
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: DEVICE_CODE_VALUE
+                  type: ${AUTH_BLOB}
+              - column:
+                  name: DEVICE_CODE_ISSUED_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: DEVICE_CODE_EXPIRES_AT
+                  type: ${TIMESTAMP}
+              - column:
+                  name: DEVICE_CODE_METADATA
+                  type: ${AUTH_BLOB}
+        - createIndex:
+            tableName: OAUTH2_AUTHORIZATION
+            indexName: IDX_OAUTH_AUTH_CLIENT
+            columns:
+              - column:
+                  name: REGISTERED_CLIENT_ID
+        - createIndex:
+            tableName: OAUTH2_AUTHORIZATION
+            indexName: IDX_OAUTH_AUTH_PRINCIPAL
+            columns:
+              - column:
+                  name: PRINCIPAL_NAME
+        - createTable:
+            tableName: OAUTH2_AUTHORIZATION_CONSENT
+            columns:
+              - column:
+                  name: REGISTERED_CLIENT_ID
+                  type: ${VARCHAR_100}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: PRINCIPAL_NAME
+                  type: ${VARCHAR_200}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: AUTHORITIES
+                  type: ${VARCHAR_1000}
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: OAUTH2_AUTHORIZATION_CONSENT
+            columnNames: REGISTERED_CLIENT_ID, PRINCIPAL_NAME
+            constraintName: PK_OAUTH_CONSENT
+        - createIndex:
+            tableName: OAUTH2_AUTHORIZATION
+            indexName: IDX_OAUTH_AUTH_STATE
+            columns:
+              - column:
+                  name: STATE

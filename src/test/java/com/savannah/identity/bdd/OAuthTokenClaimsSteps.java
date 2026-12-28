@@ -1,0 +1,424 @@
+package com.savannah.identity.bdd;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.nimbusds.jwt.SignedJWT;
+import com.savannah.identity.entity.Application;
+import com.savannah.identity.entity.ApplicationAccount;
+import com.savannah.identity.entity.ApplicationAccountAuthMethod;
+import com.savannah.identity.entity.ApplicationAccountStatus;
+import com.savannah.identity.entity.ApplicationPasswordCredential;
+import com.savannah.identity.bdd.support.BddFixtures;
+import com.savannah.identity.entity.EntityStatus;
+import com.savannah.identity.entity.IdentityRole;
+import com.savannah.identity.entity.IdentityServiceRole;
+import com.savannah.identity.entity.IdentityUser;
+import com.savannah.identity.entity.IdentityUserRole;
+import com.savannah.identity.repository.ApplicationAccountAuthMethodRepository;
+import com.savannah.identity.repository.ApplicationAccountRepository;
+import com.savannah.identity.repository.ApplicationPasswordCredentialRepository;
+import com.savannah.identity.repository.ApplicationRepository;
+import com.savannah.identity.repository.ApplicationOauthClientRepository;
+import com.savannah.identity.repository.IdentityRoleRepository;
+import com.savannah.identity.repository.IdentityUserRepository;
+import com.savannah.identity.repository.IdentityUserRoleRepository;
+import com.savannah.identity.service.AuthSessionService;
+import com.savannah.identity.service.ApplicationService;
+import com.savannah.identity.entity.ActorType;
+import com.savannah.identity.dto.EmailChangeRequest;
+import com.savannah.identity.dto.UpdateClientRequest;
+import jakarta.persistence.EntityManager;
+import io.cucumber.java.en.Given;
+import io.cucumber.java.en.Then;
+import io.cucumber.java.en.When;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.test.web.servlet.client.RestTestClient;
+import org.springframework.web.util.UriComponentsBuilder;
+
+public class OAuthTokenClaimsSteps {
+    private static final String PASSWORD = "OAuth-BDD-Password-2026!";
+    private static final String VERIFIER = "oauth-bdd-pkce-verifier-that-is-long-enough-2026";
+    private static final String REDIRECT_URI = "https://client.identity.test/callback";
+
+    @Autowired RestTestClient client;
+    @Autowired ApplicationRepository applications;
+    @Autowired ApplicationAccountRepository accounts;
+    @Autowired ApplicationAccountAuthMethodRepository authMethods;
+    @Autowired ApplicationPasswordCredentialRepository credentials;
+    @Autowired IdentityUserRepository users;
+    @Autowired IdentityRoleRepository roles;
+    @Autowired IdentityUserRoleRepository userRoles;
+    @Autowired ApplicationService applicationService;
+    @Autowired ApplicationOauthClientRepository oauthClients;
+    @Autowired RegisteredClientRepository registeredClients;
+    @Autowired EntityManager entityManager;
+    @Autowired PasswordEncoder passwordEncoder;
+    @Autowired AuthSessionService sessions;
+    @Autowired BddFixtures fixtures;
+    @Value("${identity.oauth2.issuer}") String issuer;
+    @Value("${local.server.port}") int serverPort;
+    @Value("${server.servlet.context-path:}") String contextPath;
+    @Value("${identity.oauth2.console-redirect-uri}") String consoleRedirectUri;
+
+    private String email;
+    private String appCode;
+    private String clientId;
+    private String clientSecret;
+    private String redirectUri;
+    private String scope;
+    private String applicationReference;
+    private String authorizationCode;
+    private String accessToken;
+    private String idToken;
+    private String refreshToken;
+    private String userId;
+    private String accountId;
+    private String responseBody;
+    private int status;
+    private int lastAuthorizationStatus;
+    private String lastLocation;
+
+    @Given("an active application account and confidential BFF client")
+    public void createBffClientAndAccount() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12).toLowerCase();
+        appCode = "OAUTH_" + suffix.toUpperCase();
+        clientId = "bff-" + suffix;
+        email = "oauth-" + suffix + "@identity.test";
+        redirectUri = REDIRECT_URI;
+        scope = "openid " + appCode.toLowerCase() + ":read";
+        BddFixtures.PasswordAccount fixture = fixtures.createActivePasswordAccount(appCode, email, PASSWORD);
+        Application app = fixture.application();
+        IdentityUser user = fixture.user();
+        ApplicationAccount account = fixture.account();
+        var registration = applicationService.createClientRegistration(appCode, clientId, "CONFIDENTIAL_BFF", scope, redirectUri);
+        clientSecret = registration.clientSecret();
+        userId = user.getId().toString();
+        accountId = account.getId().toString();
+        applicationReference = sessions.authenticate(email, appCode, PASSWORD, "127.0.0.1").reference();
+    }
+
+    @Given("an active console account with the administrator role")
+    public void createConsoleAccount() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12).toLowerCase();
+        appCode = "IDENTITY_CONSOLE";
+        clientId = "identity-console";
+        email = "console-oauth-" + suffix + "@identity.test";
+        redirectUri = consoleRedirectUri;
+        scope = "openid profile email identity:console";
+        BddFixtures.PasswordAccount fixture = fixtures.createActivePasswordAccount(appCode, email, PASSWORD);
+        IdentityUser user = fixture.user();
+        ApplicationAccount account = fixture.account();
+        IdentityRole adminRole = roles.findByRoleCode(IdentityServiceRole.IDENTITY_SERVICE_ADMIN.name()).orElseThrow();
+        userRoles.saveAndFlush(new IdentityUserRole(user.getId(), adminRole.getId()));
+        applicationReference = sessions.authenticate(email, appCode, PASSWORD, "127.0.0.1").reference();
+        userId = user.getId().toString();
+        accountId = account.getId().toString();
+    }
+
+    @Given("an active Google OIDC account and confidential BFF client")
+    public void createGoogleAccountAndBffClient() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12).toLowerCase();
+        appCode = "GOOGLE_" + suffix.toUpperCase();
+        clientId = "bff-google-" + suffix;
+        email = "google-token-" + suffix + "@identity.test";
+        redirectUri = REDIRECT_URI;
+        scope = appCode.toLowerCase() + ":read";
+        BddFixtures.PasswordAccount fixture = fixtures.createActivePasswordAccount(appCode, email, PASSWORD);
+        var googleMethod = new ApplicationAccountAuthMethod(fixture.account().getId(), "GOOGLE_OIDC", EntityStatus.ACTIVE);
+        authMethods.saveAndFlush(googleMethod);
+        var registration = applicationService.createClientRegistration(appCode, clientId, "CONFIDENTIAL_BFF", scope, redirectUri);
+        clientSecret = registration.clientSecret();
+        userId = fixture.user().getId().toString();
+        accountId = fixture.account().getId().toString();
+        applicationReference = sessions.federated(fixture.account().getId(), fixture.application().getId()).reference();
+    }
+
+    @When("the user completes authorization code login with S256 PKCE")
+    public void completeBffAuthorization() throws Exception {
+        authorizationCode = requestAuthorization(clientId, redirectUri, scope, pkceChallenge());
+        exchangeCode(authorizationCode, VERIFIER, redirectUri, false);
+    }
+
+    @When("the user requests an authorization code with valid S256 PKCE")
+    public void requestCodeWithoutExchange() throws Exception {
+        authorizationCode = requestAuthorization(clientId, redirectUri, scope, pkceChallenge());
+    }
+
+    @When("the user completes console authorization with S256 PKCE")
+    public void completeConsoleAuthorization() throws Exception {
+        authorizationCode = requestAuthorization(clientId, redirectUri, scope, pkceChallenge());
+        exchangeCode(authorizationCode, VERIFIER, redirectUri, true);
+    }
+
+    @When("the user requests authorization without a PKCE challenge")
+    public void requestWithoutPkce() throws Exception {
+        requestAuthorizationResponse(clientId, redirectUri, scope, null, null);
+        status = lastAuthorizationStatus;
+    }
+
+    @When("the user requests authorization with a different redirect URI")
+    public void requestWrongRedirect() throws Exception {
+        requestAuthorizationResponse(clientId, "https://attacker.identity.test/callback", scope,
+                pkceChallenge(), "S256");
+        status = lastAuthorizationStatus;
+    }
+
+    @Then("authorization is rejected")
+    public void authorizationRejected() { assertThat(status).isBetween(400, 499);
+    }
+
+    @Then("the access token contains the identity and application claims")
+    public void assertAccessTokenClaims() throws Exception {
+        var claims = SignedJWT.parse(accessToken).getJWTClaimsSet();
+        assertThat(claims.getIssuer()).isEqualTo(issuer);
+        assertThat(claims.getSubject()).isEqualTo(userId);
+        assertThat(claims.getStringClaim("acct_id")).isEqualTo(accountId);
+        assertThat(claims.getStringClaim("app")).isEqualTo(appCode);
+        assertThat(claims.getAudience()).contains(appCode.toLowerCase() + "-api");
+        assertThat(claims.getAudience()).doesNotContain("another-app-api");
+        assertThat(claims.getStringClaim("client_id")).isEqualTo(clientId);
+        assertThat(claims.getStringListClaim("amr")).contains("pwd");
+        assertThat(claims.getIssueTime()).isNotNull();
+        assertThat(claims.getExpirationTime()).isAfter(claims.getIssueTime());
+        assertThat(claims.getJWTID()).isNotBlank();
+        assertThat(claims.getStringClaim("azp")).isNull();
+        assertThat(refreshToken).isNotBlank();
+        assertThat(idToken).isNotBlank();
+        var oidcClaims = SignedJWT.parse(idToken).getJWTClaimsSet();
+        assertThat(oidcClaims.getStringClaim("azp")).isEqualTo(clientId);
+        assertThat(oidcClaims.getAudience()).contains(clientId);
+    }
+
+    @Then("the access token authentication method is federated")
+    public void assertFederatedAmr() throws Exception {
+        assertThat(SignedJWT.parse(accessToken).getJWTClaimsSet().getStringListClaim("amr"))
+                .containsExactly("federated");
+    }
+
+    @When("the user refreshes the access token")
+    public void refreshToken() {
+        String oldRefreshToken = refreshToken;
+        Map<String, Object> refreshed = tokenRequest(Map.of("grant_type", "refresh_token", "refresh_token", oldRefreshToken), false);
+        assertThat(refreshed.get("access_token")).isInstanceOf(String.class);
+        accessToken = (String) refreshed.get("access_token");
+        refreshToken = (String) refreshed.get("refresh_token");
+        responseBody = oldRefreshToken;
+    }
+
+    @Then("the refresh token rotates and the previous refresh token is rejected")
+    public void assertRefreshRotationAndReuseRejection() {
+        assertThat(refreshToken).isNotBlank().isNotEqualTo(responseBody);
+        Map<String, Object> replay = tokenRequest(Map.of("grant_type", "refresh_token", "refresh_token", responseBody), false);
+        assertThat(status).isBetween(400, 499);
+        assertThat(replay).isEmpty();
+    }
+
+    @Then("an invalid PKCE verifier is rejected")
+    public void invalidVerifierRejected() {
+        var result = tokenRequestResult(Map.of("grant_type", "authorization_code", "code", authorizationCode,
+                "redirect_uri", redirectUri, "code_verifier", "incorrect-verifier-value-that-is-long-enough"), false);
+        assertThat(result.getStatus().value()).isBetween(400, 499);
+    }
+
+    @Then("the authorization code cannot be used a second time")
+    public void authorizationCodeCannotReplay() {
+        Map<String, Object> replay = tokenRequest(Map.of("grant_type", "authorization_code", "code", authorizationCode,
+                "redirect_uri", redirectUri, "code_verifier", VERIFIER), false);
+        assertThat(status).isBetween(400, 499);
+        assertThat(replay).isEmpty();
+    }
+
+    @Then("the console access token contains the administrator role")
+    public void assertConsoleRoleClaim() throws Exception {
+        var claims = SignedJWT.parse(accessToken).getJWTClaimsSet();
+        assertThat(claims.getStringListClaim("roles")).contains(IdentityServiceRole.IDENTITY_SERVICE_ADMIN.name());
+        assertThat(claims.getStringClaim("client_id")).isEqualTo(clientId);
+    }
+
+    @Then("the console access token authorizes the current-user and administrator APIs")
+    public void assertConsoleTokenAuthorizesApi() throws Exception {
+        var profile = client.get().uri("/api/v1/users/me")
+                .headers(headers -> headers.setBearerAuth(accessToken))
+                .exchange().returnResult(String.class);
+        assertThat(profile.getStatus().value()).isEqualTo(200);
+        assertThat(profile.getResponseBody()).contains(email, userId);
+
+        var rolesResponse = client.get().uri("/api/v1/admin/roles")
+                .headers(headers -> headers.setBearerAuth(accessToken))
+                .exchange().returnResult(String.class);
+        assertThat(rolesResponse.getStatus().value()).isEqualTo(200);
+
+        var emailChange = client.post().uri("/api/v1/users/me/email-change/challenges")
+                .contentType(MediaType.APPLICATION_JSON)
+                .headers(headers -> headers.setBearerAuth(accessToken))
+                .body(new EmailChangeRequest("next-" + UUID.randomUUID() + "@identity.test"))
+                .exchange().returnResult(String.class);
+        assertThat(emailChange.getStatus().value()).isEqualTo(202);
+        UUID authenticatedUserId = UUID.fromString(userId);
+        Long userRevisionCount = entityManager.createQuery(
+                        "select count(revision) from RevInfoEntity revision where revision.actorType = :actorType and revision.actorUserId = :userId",
+                        Long.class)
+                .setParameter("actorType", ActorType.USER)
+                .setParameter("userId", authenticatedUserId)
+                .getSingleResult();
+        Long userEventCount = entityManager.createQuery(
+                        "select count(event) from IdentityAuditEvent event where event.actorType = :actorType and event.actorUserId = :userId",
+                        Long.class)
+                .setParameter("actorType", ActorType.USER)
+                .setParameter("userId", authenticatedUserId)
+                .getSingleResult();
+        assertThat(userRevisionCount).isPositive();
+        assertThat(userEventCount).isPositive();
+
+        String adminToken = accessToken;
+        String oauthAppCode = fixtures.uniqueCode("DISABLE_CLIENT");
+        String oauthEmail = fixtures.uniqueEmail("disable-client");
+        fixtures.createActivePasswordAccount(oauthAppCode, oauthEmail, PASSWORD);
+        String oauthClientId = "bff-" + UUID.randomUUID().toString().replace("-", "");
+        String oauthScope = oauthAppCode.toLowerCase() + ":read";
+        redirectUri = REDIRECT_URI;
+        clientId = oauthClientId;
+        appCode = oauthAppCode;
+        scope = oauthScope;
+        applicationReference = sessions.authenticate(oauthEmail, oauthAppCode, PASSWORD, "127.0.0.1").reference();
+        applicationService.createClientRegistration(oauthAppCode, oauthClientId, "CONFIDENTIAL_BFF", oauthScope, redirectUri);
+        var clientMapping = oauthClients.findByClientId(oauthClientId).orElseThrow();
+        var disabled = client.patch().uri("/api/v1/applications/{code}/oauth-clients/{clientId}", oauthAppCode, oauthClientId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .headers(headers -> headers.setBearerAuth(adminToken))
+                .body(new UpdateClientRequest(clientMapping.getClientType(), clientMapping.getAllowedScopes(),
+                        clientMapping.getRedirectUris(), EntityStatus.DISABLED))
+                .exchange().returnResult(String.class);
+        assertThat(disabled.getStatus().value()).isEqualTo(200);
+        assertThat(registeredClients.findByClientId(oauthClientId)).isNull();
+        requestAuthorizationResponse(oauthClientId, redirectUri, scope, pkceChallenge(), "S256");
+        assertThat(lastAuthorizationStatus).isNotEqualTo(302);
+        var enabled = client.patch().uri("/api/v1/applications/{code}/oauth-clients/{clientId}", oauthAppCode, oauthClientId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .headers(headers -> headers.setBearerAuth(adminToken))
+                .body(new UpdateClientRequest(clientMapping.getClientType(), clientMapping.getAllowedScopes(),
+                        clientMapping.getRedirectUris(), EntityStatus.ACTIVE))
+                .exchange().returnResult(String.class);
+        assertThat(enabled.getStatus().value()).isEqualTo(200);
+        assertThat(registeredClients.findByClientId(oauthClientId)).isNotNull();
+    }
+
+    @When("the BFF obtains a client-credentials token and submits registration over HTTP")
+    public void clientCredentialsRegistration() {
+        Map<String, Object> token = tokenRequest(Map.of("grant_type", "client_credentials", "scope", scope), false);
+        assertThat(status).isEqualTo(200);
+        accessToken = (String) token.get("access_token");
+        assertThat(accessToken).isNotBlank();
+        email = "bff-http-" + UUID.randomUUID().toString().replace("-", "") + "@identity.test";
+        var response = client.post().uri("/internal/v1/application-accounts")
+                .contentType(MediaType.APPLICATION_JSON)
+                .headers(headers -> {
+                    headers.setBearerAuth(accessToken);
+                    headers.set("Idempotency-Key", UUID.randomUUID().toString());
+                })
+                .body(new com.savannah.identity.dto.RegistrationRequest(email, "Headless BFF User", null, "PASSWORD"))
+                .exchange().returnResult(String.class);
+        status = response.getStatus().value();
+        responseBody = response.getResponseBody();
+    }
+
+    @Then("the client-credentials token authorizes internal registration")
+    public void assertClientCredentialsRegistration() {
+        assertThat(status).as("registration response: %s; client: %s", responseBody, clientId).isEqualTo(202);
+        assertThat(responseBody).contains("PENDING_VERIFICATION", "activationEmailSent");
+    }
+
+    private String requestAuthorization(String clientId, String redirect, String requestedScope, String challenge) throws Exception {
+        requestAuthorizationResponse(clientId, redirect, requestedScope, challenge, "S256");
+        assertThat(lastAuthorizationStatus).isEqualTo(302);
+        assertThat(lastLocation).as("authorization response body: %s", responseBody).isNotBlank();
+        String code = queryParameter(URI.create(lastLocation), "code");
+        assertThat(code).as("authorization response location: %s", lastLocation).isNotBlank();
+        return code;
+    }
+
+    private void requestAuthorizationResponse(String clientId, String redirect, String requestedScope,
+            String challenge, String method) throws Exception {
+        var uri = UriComponentsBuilder.newInstance()
+                .scheme("http").host("localhost").port(serverPort)
+                .path(contextPath).path("/oauth2/authorize")
+                .queryParam("response_type", "code")
+                .queryParam("client_id", clientId)
+                .queryParam("redirect_uri", redirect)
+                .queryParam("scope", requestedScope)
+                .queryParam("state", UUID.randomUUID().toString());
+        if (challenge != null) uri.queryParam("code_challenge", challenge);
+        if (method != null) uri.queryParam("code_challenge_method", method);
+        var response = client.get().uri(uri.build().encode().toUri())
+                .header("X-Application-Context", applicationReference)
+                .exchange().returnResult(String.class);
+        lastAuthorizationStatus = response.getStatus().value();
+        lastLocation = response.getResponseHeaders().getFirst("Location");
+        responseBody = response.getResponseBody();
+    }
+
+    private void exchangeCode(String code, String verifier, String redirect, boolean publicClient) {
+        Map<String, Object> tokens = tokenRequest(Map.of("grant_type", "authorization_code", "code", code,
+                "redirect_uri", redirect, "code_verifier", verifier), publicClient);
+        assertThat(status).isEqualTo(200);
+        accessToken = (String) tokens.get("access_token");
+        refreshToken = (String) tokens.get("refresh_token");
+        idToken = (String) tokens.get("id_token");
+    }
+
+    private Map<String, Object> tokenRequest(Map<String, String> parameters, boolean publicClient) {
+        var result = tokenRequestResult(parameters, publicClient);
+        status = result.getStatus().value();
+        if (status != 200 || result.getResponseBody() == null) return Map.of();
+        java.util.Map<String, Object> values = new java.util.HashMap<>();
+        for (String field : List.of("access_token", "refresh_token", "id_token")) {
+            java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\\\"" + field + "\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"")
+                    .matcher(result.getResponseBody());
+            if (matcher.find()) values.put(field, matcher.group(1));
+        }
+        return values;
+    }
+
+    private org.springframework.test.web.servlet.client.EntityExchangeResult<String> tokenRequestResult(
+            Map<String, String> parameters, boolean publicClient) {
+        LinkedMultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        parameters.forEach(form::add);
+        if (publicClient) form.add("client_id", clientId);
+        var request = client.post().uri("/oauth2/token").contentType(MediaType.APPLICATION_FORM_URLENCODED);
+        if (!publicClient) request.headers(headers -> headers.setBasicAuth(clientId, clientSecret));
+        return request.body(form).exchange().returnResult(String.class);
+    }
+
+    private String pkceChallenge() {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(VERIFIER.getBytes(StandardCharsets.US_ASCII));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+        } catch (Exception ex) {
+            throw new IllegalStateException("Could not create PKCE challenge", ex);
+        }
+    }
+
+    private static String queryParameter(URI uri, String name) {
+        for (String part : uri.getRawQuery().split("&")) {
+            String[] pair = part.split("=", 2);
+            if (URLDecoder.decode(pair[0], StandardCharsets.UTF_8).equals(name)) {
+                return URLDecoder.decode(pair.length == 2 ? pair[1] : "", StandardCharsets.UTF_8);
+            }
+        }
+        return null;
+    }
+}

@@ -1,6 +1,6 @@
 package com.savannah.identity.repository;
 
-import com.savannah.identity.domain.IdempotencyRecord;
+import com.savannah.identity.entity.IdempotencyRecord;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;

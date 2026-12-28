@@ -1,5 +1,5 @@
 package com.savannah.identity.service;
-import com.savannah.identity.domain.*;
+import com.savannah.identity.entity.*;
 import com.savannah.identity.repository.*;
 import java.time.Clock;
 import java.time.Duration;
@@ -11,21 +11,39 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AccountActivationService {
-    private final IdentityChallengeRepository challenges; private final IdentityUserRepository users;
-    private final ApplicationRepository applications; private final ApplicationAccountRepository accounts;
-    private final ApplicationAccountAuthMethodRepository authMethods; private final ApplicationPasswordCredentialRepository credentials;
-    private final ChallengeTokenService tokens; private final PasswordEncoder passwordEncoder; private final ActivationEmailService mail;
-    private final SecurityAuditService audit; private final Clock clock; private final Duration tokenTtl; private final Duration resendCooldown;
+    private final IdentityChallengeRepository challenges;
+    private final IdentityUserRepository users;
+    private final ApplicationRepository applications;
+    private final ApplicationAccountRepository accounts;
+    private final ApplicationAccountAuthMethodRepository authMethods;
+    private final ApplicationPasswordCredentialRepository credentials;
+    private final ChallengeTokenService tokens;
+     private final PasswordEncoder passwordEncoder;
+    private final IdentityEmailService mail;
+    private final SecurityAuditService audit;
+     private final Clock clock;
+     private final Duration tokenTtl;
+    private final Duration resendCooldown;
     public AccountActivationService(IdentityChallengeRepository challenges,IdentityUserRepository users,
             ApplicationRepository applications,ApplicationAccountRepository accounts,
             ApplicationAccountAuthMethodRepository authMethods,ApplicationPasswordCredentialRepository credentials,
-            ChallengeTokenService tokens,PasswordEncoder passwordEncoder,ActivationEmailService mail,
+            ChallengeTokenService tokens,PasswordEncoder passwordEncoder,IdentityEmailService mail,
             SecurityAuditService audit,Clock clock,
             @Value("${identity.activation.token-ttl:PT24H}") Duration tokenTtl,
             @Value("${identity.activation.resend-cooldown:PT1M}") Duration resendCooldown) {
-        this.challenges=challenges; this.users=users; this.applications=applications; this.accounts=accounts;
-        this.authMethods=authMethods; this.credentials=credentials; this.tokens=tokens; this.passwordEncoder=passwordEncoder;
-        this.mail=mail; this.audit=audit; this.clock=clock; this.tokenTtl=tokenTtl; this.resendCooldown=resendCooldown;
+        this.challenges=challenges;
+         this.users=users;
+         this.applications=applications;
+        this.accounts=accounts;
+        this.authMethods=authMethods;
+         this.credentials=credentials;
+         this.tokens=tokens;
+        this.passwordEncoder=passwordEncoder;
+        this.mail=mail;
+         this.audit=audit;
+         this.clock=clock;
+         this.tokenTtl=tokenTtl;
+        this.resendCooldown=resendCooldown;
     }
     @Transactional(readOnly=true)
     public boolean validate(String rawToken) {
@@ -48,18 +66,21 @@ public class AccountActivationService {
             throw new IllegalArgumentException("Application account is not pending verification");
         IdentityUser user=users.findById(challenge.getIdentityUserId()).orElseThrow();
         if(user.getStatus()!=EntityStatus.ACTIVE) throw new IllegalArgumentException("Global identity is not active");
-        challenge.consume(now); account.activate(now); user.verifyEmail(now);
+        challenge.consume(now);
+         account.activate(now);
+        user.verifyEmail(now);
         credentials.save(new ApplicationPasswordCredential(account.getId(),passwordEncoder.encode(newPassword),now));
-        ApplicationAccountAuthMethod method=authMethods.findByApplicationAccountIdAndMethodType(account.getId(),"PASSWORD")
-            .orElseGet(()->new ApplicationAccountAuthMethod(account.getId(),"PASSWORD",EntityStatus.ACTIVE));
-        method.activate(); authMethods.save(method);
+        ApplicationAccountAuthMethod method=authMethods.findByApplicationAccountIdAndMethodType(account.getId(),com.savannah.identity.IdentityConstants.PASSWORD)
+            .orElseGet(()->new ApplicationAccountAuthMethod(account.getId(),com.savannah.identity.IdentityConstants.PASSWORD,EntityStatus.ACTIVE));
+        method.activate();
+        authMethods.save(method);
         audit.recordSystem(AuditEventType.ACCOUNT_ACTIVATION,AuditOutcome.SUCCESS,user.getId(),account.getId(),
             account.getApplicationId(),"activation-link-redeemed");
     }
     @Transactional
     public void resend(String email,String applicationCode) {
         Instant now=Instant.now(clock);
-        IdentityUser user=users.findByEmailIgnoreCase(email).orElse(null);
+        IdentityUser user=users.findByEmail(email).orElse(null);
         Application app=applications.findByCode(applicationCode).orElse(null);
         if(user==null || app==null) return;
         ApplicationAccount account=accounts.findByIdentityUserIdAndApplicationId(user.getId(),app.getId()).orElse(null);

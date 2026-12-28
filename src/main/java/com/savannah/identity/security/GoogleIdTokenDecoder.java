@@ -33,6 +33,8 @@ public class GoogleIdTokenDecoder {
         this.decoder = jwtDecoder;
     }
 
-    public Jwt decode(String token) { return decoder.decode(token); }
-    public String clientId() { return clientId; }
+    public Jwt decode(String token) { return decoder.decode(token);
+    }
+    public String clientId() { return clientId;
+    }
 }

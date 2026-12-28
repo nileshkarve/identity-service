@@ -10,7 +10,8 @@ import org.springframework.http.ResponseCookie;
 public final class ApplicationContextCookie {
     private ApplicationContextCookie() { }
 
-    public static String name(String applicationCode) { return "APPCTX_" + applicationCode.toUpperCase(Locale.ROOT); }
+    public static String name(String applicationCode) { return "APPCTX_" + applicationCode.toUpperCase(Locale.ROOT);
+    }
 
     public static void set(HttpServletRequest request, HttpServletResponse response, String applicationCode,
             String reference, Instant expiresAt) {

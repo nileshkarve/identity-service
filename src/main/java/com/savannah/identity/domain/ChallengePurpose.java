@@ -1,2 +1,0 @@
-package com.savannah.identity.domain;
-public enum ChallengePurpose { ACCOUNT_ACTIVATION, PASSWORD_RESET, ACCOUNT_LINK, EMAIL_CHANGE, MOBILE_VERIFICATION, MFA_VERIFICATION }

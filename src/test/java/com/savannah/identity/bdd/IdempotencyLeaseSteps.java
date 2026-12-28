@@ -1,8 +1,8 @@
 package com.savannah.identity.bdd;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import com.savannah.identity.domain.Application;
-import com.savannah.identity.domain.IdempotencyRecord;
+import com.savannah.identity.entity.Application;
+import com.savannah.identity.entity.IdempotencyRecord;
 import com.savannah.identity.repository.ApplicationRepository;
 import com.savannah.identity.repository.IdempotencyRecordRepository;
 import com.savannah.identity.service.IdempotencyCoordinator;
@@ -27,8 +27,10 @@ public class IdempotencyLeaseSteps {
     public void expiredLease() {
         String code="LEASE_"+UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
         applicationId=applications.saveAndFlush(new Application(code,code)).getId();
-        clientId="lease-client-"+UUID.randomUUID(); key=UUID.randomUUID().toString();
-        hash=new byte[32]; java.util.Arrays.fill(hash,(byte)7);
+        clientId="lease-client-"+UUID.randomUUID();
+        key=UUID.randomUUID().toString();
+        hash=new byte[32];
+        java.util.Arrays.fill(hash,(byte)7);
         records.saveAndFlush(new IdempotencyRecord(applicationId,clientId,"LEASE_TEST",key,hash,Instant.now().minusSeconds(5)));
     }
 
@@ -56,5 +58,6 @@ public class IdempotencyLeaseSteps {
     }
 
     @Then("the concurrent retry is told the request is in progress")
-    public void inProgress() { assertThat(decision.kind()).isEqualTo(IdempotencyCoordinator.Kind.IN_PROGRESS); }
+    public void inProgress() { assertThat(decision.kind()).isEqualTo(IdempotencyCoordinator.Kind.IN_PROGRESS);
+    }
 }

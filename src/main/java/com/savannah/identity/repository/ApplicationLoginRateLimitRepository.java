@@ -1,6 +1,6 @@
 package com.savannah.identity.repository;
 
-import com.savannah.identity.domain.ApplicationLoginRateLimit;
+import com.savannah.identity.entity.ApplicationLoginRateLimit;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;

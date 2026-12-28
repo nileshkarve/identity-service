@@ -20,8 +20,8 @@ public class RegistrationFingerprint {
 
     public byte[] create(String email, String displayName, String mobileNumber, String authMethod) {
         try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(key, "HmacSHA256"));
+            Mac mac = Mac.getInstance(com.savannah.identity.IdentityConstants.HMAC_SHA_256);
+            mac.init(new SecretKeySpec(key, com.savannah.identity.IdentityConstants.HMAC_SHA_256));
             String canonical = String.join("\u0000", email, displayName,
                     mobileNumber == null ? "" : mobileNumber, authMethod);
             return mac.doFinal(canonical.getBytes(StandardCharsets.UTF_8));

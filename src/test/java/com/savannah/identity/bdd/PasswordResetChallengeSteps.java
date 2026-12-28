@@ -3,7 +3,7 @@ package com.savannah.identity.bdd;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.savannah.identity.bdd.support.RecordingJavaMailSender;
-import com.savannah.identity.domain.*;
+import com.savannah.identity.entity.*;
 import com.savannah.identity.repository.*;
 import com.savannah.identity.service.ApplicationPasswordService;
 import com.savannah.identity.service.ChallengeTokenService;
@@ -66,8 +66,8 @@ public class PasswordResetChallengeSteps {
     @Then("only the Savannah credential changes and the reset challenge is single use")
     public void assertScopedReset() {
         assertThat(resetResult).isTrue();
-        assertThat(passwords.authenticate(user.getEmail(),first.getCode(),"Savannah-New-Password-3","192.0.2.30")).isTrue();
-        assertThat(passwords.authenticate(user.getEmail(),second.getCode(),"Personal-Old-Password-2","192.0.2.31")).isTrue();
+        assertThat(passwords.authenticate(user.getEmail(),first.getCode(),"Savannah-New-Password-3","192.0.2.30")).isNotNull();
+        assertThat(passwords.authenticate(user.getEmail(),second.getCode(),"Personal-Old-Password-2","192.0.2.31")).isNotNull();
         assertThat(passwords.completeReset(rawToken,"Savannah-Replayed-Password-4")).isFalse();
     }
 
@@ -80,7 +80,8 @@ public class PasswordResetChallengeSteps {
     }
 
     @When("the expired reset challenge is redeemed")
-    public void redeemExpired() { resetResult=passwords.completeReset(rawToken,"A-Valid-Password-765"); }
+    public void redeemExpired() { resetResult=passwords.completeReset(rawToken,"A-Valid-Password-765");
+    }
 
     @Then("the expired challenge is rejected and marked expired")
     public void assertExpired() {

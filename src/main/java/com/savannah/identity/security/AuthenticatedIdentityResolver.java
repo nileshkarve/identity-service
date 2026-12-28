@@ -1,0 +1,78 @@
+package com.savannah.identity.security;
+
+import com.savannah.identity.entity.IdentityUser;
+import com.savannah.identity.repository.IdentityUserRepository;
+import java.util.UUID;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.stereotype.Component;
+
+@Component
+public class AuthenticatedIdentityResolver {
+    private final IdentityUserRepository users;
+
+    public AuthenticatedIdentityResolver(IdentityUserRepository users) {
+        this.users = users;
+    }
+
+    public Identity resolve(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new AccessDeniedException("Authenticated identity required");
+        }
+        Object principal = authentication.getPrincipal();
+        if (principal instanceof IdentityUserDetails details) {
+            return new Identity(details.userId(), details.email());
+        }
+        if (principal instanceof Jwt jwt) {
+            UUID userId = parseUserId(jwt.getSubject());
+            String email = jwt.getClaimAsString("email");
+            if (email == null || email.isBlank()) {
+                email = users.findById(userId).map(IdentityUser::getEmail)
+                        .orElseThrow(() -> new AccessDeniedException("Authenticated identity was not found"));
+            }
+            return new Identity(userId, email);
+        }
+        return users.findByEmail(authentication.getName())
+                .map(user -> new Identity(user.getId(), user.getEmail()))
+                .orElseThrow(() -> new AccessDeniedException("Authenticated identity was not found"));
+    }
+
+    public static UUID userId(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) return null;
+        Object principal = authentication.getPrincipal();
+        if (principal instanceof IdentityUserDetails details) return details.userId();
+        if (principal instanceof Jwt jwt) return parseUserIdOrNull(jwt.getSubject());
+        return null;
+    }
+
+    public String authenticatedClientId(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new AccessDeniedException("Authenticated client required");
+        }
+        if (authentication.getPrincipal() instanceof Jwt jwt) {
+            String clientId = jwt.getClaimAsString("client_id");
+            if (clientId != null && !clientId.isBlank()) return clientId;
+            if (jwt.getSubject() != null && !jwt.getSubject().isBlank()) return jwt.getSubject();
+        }
+        return authentication.getName();
+    }
+
+    private static UUID parseUserId(String subject) {
+        try {
+            return UUID.fromString(subject);
+        } catch (RuntimeException failure) {
+            throw new AccessDeniedException("Authenticated JWT subject is not a valid identity identifier");
+        }
+    }
+
+    private static UUID parseUserIdOrNull(String subject) {
+        try {
+            return UUID.fromString(subject);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    public record Identity(UUID userId, String email) {}
+}

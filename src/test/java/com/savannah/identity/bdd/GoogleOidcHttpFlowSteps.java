@@ -12,18 +12,13 @@ import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
-import com.savannah.identity.domain.*;
+import com.savannah.identity.entity.*;
 import com.savannah.identity.repository.*;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
-import java.net.CookieManager;
-import java.net.CookiePolicy;
 import java.net.URI;
 import java.net.URLDecoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
@@ -31,26 +26,29 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.test.web.servlet.client.RestTestClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Exercises Spring Security's real authorization-code callback using only local WireMock endpoints. */
 public class GoogleOidcHttpFlowSteps {
+    private static final Logger LOGGER = LoggerFactory.getLogger(GoogleOidcHttpFlowSteps.class);
     private static final String ISSUER = "http://localhost:9561";
     private static final String CLIENT_ID = "identity-google-local";
     private static final String SUBJECT = "google-bdd-subject";
     private static final RSAKey GOOGLE_TEST_KEY = createSigningKey("bdd-google-key");
-    @Autowired WireMockServer googleServer;
+    @Autowired @Qualifier("googleOidcWireMock") WireMockServer googleServer;
     @Autowired ApplicationRepository applications;
     @Autowired ApplicationOauthClientRepository clients;
     @Autowired IdentityUserRepository users;
     @Autowired ApplicationAccountRepository accounts;
     @Autowired ApplicationAccountAuthMethodRepository methods;
     @Autowired com.savannah.identity.bdd.support.RecordingJavaMailSender mail;
-    @LocalServerPort int port;
-    @Value("${server.servlet.context-path}") String contextPath;
+    @Autowired RestTestClient client;
 
-    private HttpResponse<String> callback;
+    private org.springframework.test.web.servlet.client.EntityExchangeResult<String> callback;
+    private String browserCookies;
     private String applicationCode;
     private String email;
     private String failureMode = "none";
@@ -77,28 +75,31 @@ public class GoogleOidcHttpFlowSteps {
                 .willReturn(okJson(resource("wiremock/google/openid-configuration.json"))));
         googleServer.stubFor(get(urlEqualTo("/userinfo")).willReturn(okJson("{\"sub\":\"" + SUBJECT
                 + "\",\"email\":\"" + email + "\",\"email_verified\":true,\"name\":\"Google BDD User\"}")));
-        System.out.println("[WireMock Google OIDC] Scenario stubs: GET /.well-known/openid-configuration, GET /userinfo");
+        LOGGER.info("Google OIDC scenario stubs configured: discovery and userinfo");
     }
 
     @Given("Google OAuth is configured to return an ID token with an invalid signature")
-    public void invalidSignatureFlow() { configuredApplication(); failureMode = "signature"; }
+    public void invalidSignatureFlow() { configuredApplication();
+     failureMode = "signature";
+    }
 
     @Given("Google OAuth is configured to return an ID token with an incorrect nonce")
-    public void incorrectNonceFlow() { configuredApplication(); failureMode = "nonce"; }
+    public void incorrectNonceFlow() { configuredApplication();
+     failureMode = "nonce";
+    }
 
     @Given("Google OAuth is configured with a mismatched callback state")
-    public void mismatchedStateFlow() { configuredApplication(); failureMode = "state"; }
+    public void mismatchedStateFlow() { configuredApplication();
+     failureMode = "state";
+    }
 
     @When("the browser completes Google's authorization-code login")
     public void completeAuthorizationCodeLogin() throws Exception {
-        CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
-        HttpClient browser = HttpClient.newBuilder().cookieHandler(cookies)
-                .followRedirects(HttpClient.Redirect.NEVER).build();
-        URI start = URI.create("http://localhost:" + port + contextPath + "/oauth2/authorization/google");
-        HttpResponse<String> redirect = browser.send(HttpRequest.newBuilder(start).GET().build(),
-                HttpResponse.BodyHandlers.ofString());
-        assertThat(redirect.statusCode()).isBetween(300, 399);
-        Map<String, String> authorization = query(URI.create(redirect.headers().firstValue("Location").orElseThrow()));
+        var redirect = client.get().uri("/oauth2/authorization/google?app={app}", applicationCode).exchange().returnResult(String.class);
+        assertThat(redirect.getStatus().value()).isBetween(300, 399);
+        browserCookies = String.join("; ", redirect.getResponseHeaders().get("Set-Cookie").stream()
+                .map(value -> value.split(";", 2)[0]).toList());
+        Map<String, String> authorization = query(URI.create(redirect.getResponseHeaders().getFirst("Location")));
         String nonce = authorization.get("nonce");
         String state = authorization.get("state");
         assertThat(nonce).isNotBlank();
@@ -120,19 +121,21 @@ public class GoogleOidcHttpFlowSteps {
                 + "\"expires_in\":300,\"scope\":\"openid profile email\",\"id_token\":\""
                 + idToken.serialize() + "\"}";
         googleServer.stubFor(post(urlEqualTo("/token")).willReturn(okJson(tokenBody)));
-        System.out.println("[WireMock Google OIDC] Scenario stubs: POST /token (signed RS256 ID token), GET /jwks (matching public key)");
+        LOGGER.info("Google OIDC scenario stubs configured: signed token and matching JWKS");
 
-        URI callbackUri = URI.create("http://localhost:" + port + contextPath
-                + "/login/oauth2/code/google?code=valid-bdd-code&state="
-                + java.net.URLEncoder.encode("state".equals(failureMode) ? state + "-mismatch" : state, StandardCharsets.UTF_8));
-        callback = browser.send(HttpRequest.newBuilder(callbackUri).GET().build(),
-                HttpResponse.BodyHandlers.ofString());
+        String callbackState = "state".equals(failureMode) ? state + "-mismatch" : state;
+        callback = client.get()
+                .uri("/login/oauth2/code/google?code=valid-bdd-code&state={state}", callbackState)
+                .header("Cookie", browserCookies).exchange().returnResult(String.class);
     }
 
     @Then("the OAuth callback creates an active account without sending activation mail")
     public void verifyAccount() {
-        assertThat(callback.statusCode()).isEqualTo(204);
-        IdentityUser user = users.findByEmailIgnoreCase(email).orElseThrow();
+        assertThat(callback.getStatus().value())
+                .as("callback location: %s; response body: %s",
+                        callback.getResponseHeaders().getFirst("Location"), callback.getResponseBody())
+                .isEqualTo(204);
+        IdentityUser user = users.findByEmail(email).orElseThrow();
         Application app = applications.findByCode(applicationCode).orElseThrow();
         ApplicationAccount account = accounts.findByIdentityUserIdAndApplicationId(user.getId(), app.getId()).orElseThrow();
         assertThat(account.getStatus()).isEqualTo(ApplicationAccountStatus.ACTIVE);
@@ -146,8 +149,8 @@ public class GoogleOidcHttpFlowSteps {
 
     @Then("the OAuth callback rejects the provider response without creating an identity")
     public void verifyProviderResponseRejected() {
-        assertThat(callback.statusCode()).isNotEqualTo(204);
-        assertThat(users.findByEmailIgnoreCase(email)).isEmpty();
+        assertThat(callback.getStatus().value()).isNotEqualTo(204);
+        assertThat(users.findByEmail(email)).isEmpty();
     }
 
     private static Map<String, String> query(URI uri) {
@@ -177,3 +180,4 @@ public class GoogleOidcHttpFlowSteps {
         }
     }
 }
+

@@ -1,38 +1,44 @@
 package com.savannah.identity.security;
 
-import com.savannah.identity.domain.ApplicationAuthenticationSession;
+import com.savannah.identity.entity.ApplicationAuthenticationSession;
 import com.savannah.identity.repository.ApplicationAccountRepository;
 import com.savannah.identity.repository.ApplicationOauthClientRepository;
 import com.savannah.identity.repository.ApplicationRepository;
-import com.savannah.identity.service.ApplicationAuthenticationSessionService;
+import com.savannah.identity.service.AuthSessionService;
 import com.savannah.identity.service.SecurityAuditService;
-import com.savannah.identity.domain.AuditEventType;
-import com.savannah.identity.domain.AuditOutcome;
+import com.savannah.identity.entity.AuditEventType;
+import com.savannah.identity.entity.AuditOutcome;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.List;
-import java.util.UUID;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 @Component
 public class ApplicationContextFilter extends OncePerRequestFilter {
-    private final ApplicationAuthenticationSessionService sessions;
+    private final AuthSessionService sessions;
     private final ApplicationOauthClientRepository clients;
     private final ApplicationAccountRepository accounts;
     private final ApplicationRepository applications;
     private final SecurityAuditService audit;
-    public ApplicationContextFilter(ApplicationAuthenticationSessionService sessions, ApplicationOauthClientRepository clients,
+    public ApplicationContextFilter(AuthSessionService sessions, ApplicationOauthClientRepository clients,
             ApplicationAccountRepository accounts, ApplicationRepository applications, SecurityAuditService audit) {
-        this.sessions=sessions; this.clients=clients; this.accounts=accounts; this.applications=applications; this.audit=audit;
+        this.sessions=sessions;
+         this.clients=clients;
+         this.accounts=accounts;
+         this.applications=applications;
+        this.audit=audit;
     }
-    @Override protected boolean shouldNotFilter(HttpServletRequest request) { return !request.getRequestURI().endsWith("/oauth2/authorize"); }
+    @Override protected boolean shouldNotFilter(HttpServletRequest request) { return !request.getRequestURI().endsWith("/oauth2/authorize");
+    }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String clientId=request.getParameter("client_id");
@@ -43,8 +49,10 @@ public class ApplicationContextFilter extends OncePerRequestFilter {
         if (client!=null && (clientType.contains("BFF") || clientType.contains("PUBLIC_SPA"))
                 && (request.getParameter("code_challenge")==null || !"S256".equals(request.getParameter("code_challenge_method")))) {
             audit.recordSystem(AuditEventType.AUTHENTICATION_FAILURE,AuditOutcome.DENIED,null,null,app==null?null:app.getId(),"oauth-pkce-s256-required");
-            response.setStatus(HttpServletResponse.SC_BAD_REQUEST); response.setContentType("application/problem+json");
-            response.getWriter().write("{\"title\":\"PKCE S256 is required\",\"status\":400}"); return;
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            response.setContentType("application/problem+json");
+            response.getWriter().write("{\"title\":\"PKCE S256 is required\",\"status\":400}");
+            return;
         }
         if(reference==null && app!=null && request.getCookies()!=null) {
             String cookieName=ApplicationContextCookie.name(app.getCode());
@@ -53,13 +61,29 @@ public class ApplicationContextFilter extends OncePerRequestFilter {
         }
         ApplicationAuthenticationSession session=app==null?null:sessions.resolve(reference,app.getId());
         if (session==null) { audit.recordSystem(AuditEventType.AUTHENTICATION_FAILURE,AuditOutcome.DENIED,null,null,app==null?null:app.getId(),"application-session-required");
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED); response.setContentType("application/problem+json");
-            response.getWriter().write("{\"title\":\"Application authentication required\",\"status\":401}"); return; }
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/problem+json");
+            response.getWriter().write("{\"title\":\"Application authentication required\",\"status\":401}");
+             return;
+            }
         var account=accounts.findById(session.getApplicationAccountId()).orElseThrow();
-        AppAuthenticationPrincipal principal=new AppAuthenticationPrincipal(account.getIdentityUserId(), account.getId(), app.getId(), app.getCode(), session.getAuthMethod(), session.getId());
-        var authentication=new UsernamePasswordAuthenticationToken(principal, "", List.of(new SimpleGrantedAuthority("ROLE_APP_AUTHENTICATED")));
-        SecurityContextHolder.getContext().setAuthentication(authentication);
+        UserDetails principal = User.withUsername(account.getIdentityUserId().toString())
+                .password("")
+                .authorities("ROLE_APP_AUTHENTICATED")
+                .build();
+        var authorities = new java.util.ArrayList<org.springframework.security.core.GrantedAuthority>();
+        authorities.add(new SimpleGrantedAuthority("ROLE_APP_AUTHENTICATED"));
+        FactorGrantedAuthority factor = com.savannah.identity.IdentityConstants.GOOGLE_OIDC.equalsIgnoreCase(session.getAuthMethod())
+                ? FactorGrantedAuthority.withFactor(com.savannah.identity.IdentityConstants.GOOGLE_OIDC).issuedAt(session.getCreatedAt()).build()
+                : FactorGrantedAuthority.withAuthority(FactorGrantedAuthority.PASSWORD_AUTHORITY)
+                        .issuedAt(session.getCreatedAt()).build();
+        authorities.add(factor);
+        var authentication = new UsernamePasswordAuthenticationToken(principal, "", authorities);
+        authentication.setDetails(String.join(":", account.getId().toString(), app.getId().toString(),
+                session.getAuthMethod(), session.getId().toString()));
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
         chain.doFilter(request,response);
     }
-    public record AppAuthenticationPrincipal(UUID identityUserId, UUID applicationAccountId, UUID applicationId, String applicationCode, String authenticationMethod, UUID sessionId) { }
 }
