@@ -188,6 +188,21 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
+                  name: LOGIN_URL
+                  type: ${URL_TYPE}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ACTIVATION_URL
+                  type: ${URL_TYPE}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: PASSWORD_RESET_URL
+                  type: ${URL_TYPE}
+                  constraints:
+                    nullable: false
+              - column:
                   name: STATUS
                   type: ${VARCHAR_50}
                   constraints:
@@ -701,6 +716,15 @@ databaseChangeLog:
               - column:
                   name: GOOGLE_OIDC_ENABLED
                   type: ${BOOLEAN}
+              - column:
+                  name: LOGIN_URL
+                  type: ${URL_TYPE}
+              - column:
+                  name: ACTIVATION_URL
+                  type: ${URL_TYPE}
+              - column:
+                  name: PASSWORD_RESET_URL
+                  type: ${URL_TYPE}
               - column:
                   name: STATUS
                   type: ${VARCHAR_50}

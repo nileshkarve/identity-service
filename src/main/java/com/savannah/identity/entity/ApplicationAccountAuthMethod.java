@@ -18,6 +18,7 @@ public class ApplicationAccountAuthMethod extends BaseEntity {
          methodType=method;
         this.status=status;
     }
+    public void deactivate() { status=EntityStatus.DISABLED; }
     public void activate() { status=EntityStatus.ACTIVE;
     }
 }

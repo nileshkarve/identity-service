@@ -24,8 +24,11 @@ public class IdentityEmailService {
         this.passwordResetBaseUrl=passwordResetBaseUrl;
     }
     public void send(String recipient,String rawToken) throws MailException {
+        send(recipient, rawToken, baseUrl);
+    }
+    public void send(String recipient, String rawToken, String activationUrl) throws MailException {
         validateFrom();
-        String link=UriComponentsBuilder.fromUriString(baseUrl).queryParam("token",rawToken).build().encode().toUriString();
+        String link=UriComponentsBuilder.fromUriString(activationUrl).queryParam("token",rawToken).build().encode().toUriString();
         SimpleMailMessage message=new SimpleMailMessage();
         message.setFrom(from);
          message.setTo(recipient);
@@ -56,8 +59,11 @@ public class IdentityEmailService {
         mailSender.send(message);
     }
     public void sendPasswordReset(String recipient, String rawToken) throws MailException {
+        sendPasswordReset(recipient, rawToken, passwordResetBaseUrl);
+    }
+    public void sendPasswordReset(String recipient, String rawToken, String passwordResetUrl) throws MailException {
         validateFrom();
-        String link = UriComponentsBuilder.fromUriString(passwordResetBaseUrl).pathSegment("password-reset")
+        String link = UriComponentsBuilder.fromUriString(passwordResetUrl)
                 .queryParam("token", rawToken).build().encode().toUriString();
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);

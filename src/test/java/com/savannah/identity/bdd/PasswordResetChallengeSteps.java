@@ -40,8 +40,8 @@ public class PasswordResetChallengeSteps {
     @Given("the same global user has password accounts in Savannah and Personal")
     public void twoAccounts() {
         String suffix=UUID.randomUUID().toString().replace("-","").substring(0,10).toUpperCase();
-        first=applications.saveAndFlush(new Application("SAV_"+suffix,"Savannah"));
-        second=applications.saveAndFlush(new Application("PER_"+suffix,"Personal"));
+        first=applications.saveAndFlush(new Application("SAV_"+suffix,"Savannah", "https://sav-"+suffix.toLowerCase(java.util.Locale.ROOT)+".savannah.test/login", "https://sav-"+suffix.toLowerCase(java.util.Locale.ROOT)+".savannah.test/activate", "https://sav-"+suffix.toLowerCase(java.util.Locale.ROOT)+".savannah.test/reset-password"));
+        second=applications.saveAndFlush(new Application("PER_"+suffix,"Personal", "https://per-"+suffix.toLowerCase(java.util.Locale.ROOT)+".savannah.test/login", "https://per-"+suffix.toLowerCase(java.util.Locale.ROOT)+".savannah.test/activate", "https://per-"+suffix.toLowerCase(java.util.Locale.ROOT)+".savannah.test/reset-password"));
         user=users.saveAndFlush(new IdentityUser("reset-"+suffix.toLowerCase()+"@identity.test","Reset User",null));
         firstAccount=accounts.saveAndFlush(new ApplicationAccount(user.getId(),first.getId(),ApplicationAccountStatus.ACTIVE));
         ApplicationAccount secondAccount=accounts.saveAndFlush(new ApplicationAccount(user.getId(),second.getId(),ApplicationAccountStatus.ACTIVE));

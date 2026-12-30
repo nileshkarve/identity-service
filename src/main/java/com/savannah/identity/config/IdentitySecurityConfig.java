@@ -1,5 +1,10 @@
 package com.savannah.identity.config;
 import com.savannah.identity.security.IdentityUserDetailsService;
+import com.savannah.identity.security.GoogleInitiationFilter;
+import com.savannah.identity.security.GoogleOidcFailureHandler;
+import com.savannah.identity.repository.ApplicationRepository;
+import com.savannah.identity.service.SecurityAuditService;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import com.savannah.identity.security.GoogleOidcLoginSuccessHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -76,6 +81,7 @@ public class IdentitySecurityConfig {
 
     @Bean SecurityFilterChain identitySecurityFilterChain(HttpSecurity http,IdentityUserDetailsService users,
             GoogleOidcLoginSuccessHandler googleSuccessHandler,
+            GoogleOidcFailureHandler googleFailureHandler, ApplicationRepository applications, SecurityAuditService audit,
             OAuth2AuthorizationRequestResolver googleAuthorizationRequestResolver,
             AuthorizationRequestRepository<OAuth2AuthorizationRequest> googleAuthorizationRequestRepository,
             JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
@@ -101,13 +107,15 @@ public class IdentitySecurityConfig {
                 .requestMatchers("/api/v1/applications/**").hasAnyRole("IDENTITY_SERVICE_ADMIN","IDENTITY_SERVICE_USER")
                 .requestMatchers("/api/v1/users/me").authenticated()
                 .anyRequest().authenticated())
-            .httpBasic(Customizer.withDefaults()).formLogin(Customizer.withDefaults())
+            .httpBasic(Customizer.withDefaults()).formLogin(form -> form.disable())
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
             .oauth2Login(oauth -> oauth
                     .authorizationEndpoint(endpoint -> endpoint
                             .authorizationRequestResolver(googleAuthorizationRequestResolver)
                             .authorizationRequestRepository(googleAuthorizationRequestRepository))
-                    .successHandler(googleSuccessHandler));
+                    .successHandler(googleSuccessHandler)
+                    .failureHandler(googleFailureHandler))
+            .addFilterBefore(new GoogleInitiationFilter(applications, audit), OAuth2AuthorizationRequestRedirectFilter.class);
         return http.build();
     }
 

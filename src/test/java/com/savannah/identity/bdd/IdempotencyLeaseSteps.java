@@ -26,7 +26,8 @@ public class IdempotencyLeaseSteps {
     @Given("an idempotency request has an expired in-progress lease")
     public void expiredLease() {
         String code="LEASE_"+UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
-        applicationId=applications.saveAndFlush(new Application(code,code)).getId();
+        applicationId=applications.saveAndFlush(new Application(code,code, "https://" + code.toLowerCase(java.util.Locale.ROOT) + ".savannah.test/login",
+                "https://" + code.toLowerCase(java.util.Locale.ROOT) + ".savannah.test/activate", "https://" + code.toLowerCase(java.util.Locale.ROOT) + ".savannah.test/reset-password")).getId();
         clientId="lease-client-"+UUID.randomUUID();
         key=UUID.randomUUID().toString();
         hash=new byte[32];

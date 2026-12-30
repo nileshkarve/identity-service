@@ -3,6 +3,7 @@ package com.savannah.identity.bdd;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.savannah.identity.dto.RegistrationRequest;
 import com.savannah.identity.entity.Application;
 import com.savannah.identity.entity.ApplicationOauthClient;
 import com.savannah.identity.repository.ApplicationAccountRepository;
@@ -142,7 +143,9 @@ public class ApplicationRegistrationSteps {
 
     @When("the activation link sets a password for that account")
     public void activateWithPassword() {
-        String token = tokenFrom(mail.latestMessage().getText());
+        String messageText = mail.latestMessage().getText();
+        assert messageText != null;
+        String token = tokenFrom(messageText);
         activation.activate(token, "Savannah-Password-A-123");
     }
 
@@ -163,9 +166,11 @@ public class ApplicationRegistrationSteps {
     @When("the same global email registers for the second application")
     public void registerSecondApp() {
         var second = registrations.register(secondClientId, UUID.randomUUID().toString(),
-                new com.savannah.identity.dto.RegistrationRequest(email, "Registration User", null, "PASSWORD"));
+                new RegistrationRequest(email, "Registration User", null, "PASSWORD"));
         assertThat(second.status()).isEqualTo(202);
-        String token = tokenFrom(mail.latestMessage().getText());
+        String messageText = mail.latestMessage().getText();
+        assert messageText != null;
+        String token = tokenFrom(messageText);
         activation.activate(token, "Personal-Password-B-456");
     }
 
@@ -185,7 +190,8 @@ public class ApplicationRegistrationSteps {
     }
 
     private void registerClient(String code, String id) {
-        Application application = applications.saveAndFlush(new Application(code, code + " application"));
+        Application application = applications.saveAndFlush(new Application(code, code + " application",
+                com.savannah.identity.bdd.support.BddFixtures.appUrl(code, "login"), com.savannah.identity.bdd.support.BddFixtures.appUrl(code, "activate"), com.savannah.identity.bdd.support.BddFixtures.appUrl(code, "reset-password")));
         clients.saveAndFlush(new ApplicationOauthClient(application.getId(), id, "CONFIDENTIAL_BFF", "openid,email"));
     }
 

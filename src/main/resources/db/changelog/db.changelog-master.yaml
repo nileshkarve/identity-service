@@ -12,6 +12,6 @@ databaseChangeLog:
   - include:
       file: db/changelog/005-application-login-rate-limit.yaml
   - include:
-      file: db/changelog/020-app-auth-session.yaml
+      file: db/changelog/006-app-auth-session.yaml
   - include:
-      file: db/changelog/021-spring-oauth2-tables.yaml
+      file: db/changelog/007-spring-oauth2-tables.yaml

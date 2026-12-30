@@ -57,6 +57,12 @@ server:
     include-stacktrace: never
 
 identity:
+  console:
+    login-url: ${IDENTITY_CONSOLE_LOGIN_URL:${identity.defaults.console-login-url:http://localhost:3000/login}}
+    activation-url: ${IDENTITY_CONSOLE_ACTIVATION_URL:${identity.defaults.console-activation-url:http://localhost:3000/activate}}
+    password-reset-url: ${IDENTITY_CONSOLE_PASSWORD_RESET_URL:${identity.defaults.console-password-reset-url:http://localhost:3000/reset-password}}
+  application-urls:
+    require-https: ${IDENTITY_APPLICATION_URLS_REQUIRE_HTTPS:false}
   oauth2:
     issuer: ${IDENTITY_ISSUER_URL:${identity.defaults.issuer:http://localhost:8081}}
     access-token-ttl: ${IDENTITY_OAUTH_ACCESS_TOKEN_TTL:PT5M}

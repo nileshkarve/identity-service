@@ -16,15 +16,16 @@ import com.savannah.identity.repository.ApplicationPasswordCredentialRepository;
 import com.savannah.identity.repository.ApplicationRepository;
 import com.savannah.identity.repository.IdentityChallengeRepository;
 import com.savannah.identity.repository.IdentityUserRepository;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
 
 @Service
 public class ApplicationPasswordService {
@@ -44,6 +45,7 @@ public class ApplicationPasswordService {
     private final Duration resetTtl;
     private final int lockThreshold;
     private final Duration baseLockDuration;
+    private final ApplicationUrlValidator applicationUrlValidator;
 
     public ApplicationPasswordService(
             IdentityUserRepository users,
@@ -60,7 +62,7 @@ public class ApplicationPasswordService {
             Clock clock,
             @Value("${identity.password.reset-ttl:PT15M}") Duration resetTtl,
             @Value("${identity.password.lock-threshold:5}") int lockThreshold,
-            @Value("${identity.password.base-lock-duration:PT1M}") Duration baseLockDuration) {
+            @Value("${identity.password.base-lock-duration:PT1M}") Duration baseLockDuration, ApplicationUrlValidator applicationUrlValidator) {
         this.users = users;
         this.applications = applications;
         this.accounts = accounts;
@@ -76,6 +78,7 @@ public class ApplicationPasswordService {
         this.resetTtl = resetTtl;
         this.lockThreshold = lockThreshold;
         this.baseLockDuration = baseLockDuration;
+        this.applicationUrlValidator = applicationUrlValidator;
     }
 
     /**
@@ -114,7 +117,8 @@ public class ApplicationPasswordService {
                 user.getId(), account.getId(), ChallengePurpose.PASSWORD_RESET,
                 user.getEmail(), tokens.hash(rawToken), now.plus(resetTtl));
         challenges.save(challenge);
-        mail.sendPasswordReset(user.getEmail(), rawToken);
+        applicationUrlValidator.validateApplicationEmailActivationUrl(application.getPasswordResetUrl());
+        mail.sendPasswordReset(user.getEmail(), rawToken, application.getPasswordResetUrl());
         audit.recordSystem(AuditEventType.PASSWORD_RESET_REQUESTED, AuditOutcome.SUCCESS,
                 user.getId(), account.getId(), application.getId(), "password-reset-requested");
     }

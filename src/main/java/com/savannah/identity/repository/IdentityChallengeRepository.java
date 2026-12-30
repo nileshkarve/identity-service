@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 public interface IdentityChallengeRepository extends JpaRepository<IdentityChallenge,UUID> {
     Optional<IdentityChallenge> findByTokenHash(byte[] tokenHash);
+    Optional<IdentityChallenge> findFirstByApplicationAccountIdAndPurposeOrderByCreatedAtDesc(UUID accountId, ChallengePurpose purpose);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select challenge from IdentityChallenge challenge where challenge.tokenHash = :tokenHash")
     Optional<IdentityChallenge> findByTokenHashForUpdate(@Param("tokenHash") byte[] tokenHash);

@@ -41,8 +41,8 @@ public class ApplicationAuthenticationSessionSteps {
         savannahCode="SAVANNAH_"+suffix;
         personalCode="PERSONAL_"+suffix;
         IdentityUser user=users.save(new IdentityUser(email,"Session BDD",null));
-        Application savannah=applications.save(new Application(savannahCode,"Savannah BDD"));
-        Application personal=applications.save(new Application(personalCode,"Personal BDD"));
+        Application savannah=applications.save(new Application(savannahCode,"Savannah BDD", com.savannah.identity.bdd.support.BddFixtures.appUrl(savannahCode,"login"), com.savannah.identity.bdd.support.BddFixtures.appUrl(savannahCode,"activate"), com.savannah.identity.bdd.support.BddFixtures.appUrl(savannahCode,"reset-password")));
+        Application personal=applications.save(new Application(personalCode,"Personal BDD", com.savannah.identity.bdd.support.BddFixtures.appUrl(personalCode,"login"), com.savannah.identity.bdd.support.BddFixtures.appUrl(personalCode,"activate"), com.savannah.identity.bdd.support.BddFixtures.appUrl(personalCode,"reset-password")));
         ApplicationAccount sa=accounts.save(new ApplicationAccount(user.getId(),savannah.getId(),ApplicationAccountStatus.ACTIVE));
         ApplicationAccount pa=accounts.save(new ApplicationAccount(user.getId(),personal.getId(),ApplicationAccountStatus.ACTIVE));
         savannahId=savannah.getId();
@@ -76,4 +76,5 @@ public class ApplicationAuthenticationSessionSteps {
         assertThat(sessions.resolve(savannahReference,savannahId)).isNotNull();
         assertThat(sessions.resolve(personalReference,personalId)).isNull();
     }
+
 }

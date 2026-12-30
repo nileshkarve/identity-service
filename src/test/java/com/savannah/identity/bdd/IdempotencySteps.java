@@ -29,7 +29,8 @@ public class IdempotencySteps {
     @Given("a fresh idempotency scope")
     public void freshScope() {
         String code = "IDEM_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
-        applicationId = applications.saveAndFlush(new Application(code, code)).getId();
+        applicationId = applications.saveAndFlush(new Application(code, code, "https://" + code.toLowerCase(java.util.Locale.ROOT) + ".savannah.test/login",
+                "https://" + code.toLowerCase(java.util.Locale.ROOT) + ".savannah.test/activate", "https://" + code.toLowerCase(java.util.Locale.ROOT) + ".savannah.test/reset-password")).getId();
         clientId = "bdd-client-" + UUID.randomUUID();
         key = UUID.randomUUID().toString();
         fingerprint = new byte[32];

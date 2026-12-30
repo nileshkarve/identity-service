@@ -24,13 +24,14 @@ public class AccountActivationService {
      private final Clock clock;
      private final Duration tokenTtl;
     private final Duration resendCooldown;
-    public AccountActivationService(IdentityChallengeRepository challenges,IdentityUserRepository users,
-            ApplicationRepository applications,ApplicationAccountRepository accounts,
-            ApplicationAccountAuthMethodRepository authMethods,ApplicationPasswordCredentialRepository credentials,
-            ChallengeTokenService tokens,PasswordEncoder passwordEncoder,IdentityEmailService mail,
-            SecurityAuditService audit,Clock clock,
-            @Value("${identity.activation.token-ttl:PT24H}") Duration tokenTtl,
-            @Value("${identity.activation.resend-cooldown:PT1M}") Duration resendCooldown) {
+    private final ApplicationUrlValidator applicationUrlValidator;
+    public AccountActivationService(IdentityChallengeRepository challenges, IdentityUserRepository users,
+                                    ApplicationRepository applications, ApplicationAccountRepository accounts,
+                                    ApplicationAccountAuthMethodRepository authMethods, ApplicationPasswordCredentialRepository credentials,
+                                    ChallengeTokenService tokens, PasswordEncoder passwordEncoder, IdentityEmailService mail,
+                                    SecurityAuditService audit, Clock clock,
+                                    @Value("${identity.activation.token-ttl:PT24H}") Duration tokenTtl,
+                                    @Value("${identity.activation.resend-cooldown:PT1M}") Duration resendCooldown, ApplicationUrlValidator applicationUrlValidator) {
         this.challenges=challenges;
          this.users=users;
          this.applications=applications;
@@ -44,6 +45,7 @@ public class AccountActivationService {
          this.clock=clock;
          this.tokenTtl=tokenTtl;
         this.resendCooldown=resendCooldown;
+        this.applicationUrlValidator = applicationUrlValidator;
     }
     /**
      * Reports whether a raw activation token belongs to a live activation challenge.
@@ -118,7 +120,8 @@ public class AccountActivationService {
         String token=tokens.createToken();
         challenges.save(new IdentityChallenge(user.getId(),account.getId(),ChallengePurpose.ACCOUNT_ACTIVATION,
             user.getEmail(),tokens.hash(token),now.plus(tokenTtl)));
-        mail.send(user.getEmail(),token);
+        applicationUrlValidator.validateApplicationEmailActivationUrl(app.getActivationUrl());
+        mail.send(user.getEmail(),token,app.getActivationUrl());
         audit.recordSystem(AuditEventType.ACTIVATION_RESEND,AuditOutcome.SUCCESS,user.getId(),account.getId(),app.getId(),"activation-link-resent");
     }
 }

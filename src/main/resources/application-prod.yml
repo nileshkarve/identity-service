@@ -3,6 +3,8 @@ server:
     context-path: /prod
 
 identity:
+  application-urls:
+    require-https: true
   oauth2:
     console-additional-redirect-uris: ""
   defaults:
@@ -12,6 +14,9 @@ identity:
     db-driver: com.mysql.cj.jdbc.Driver
     console-redirect-uri: https://identity-console.savannah.com/oauth/callback
     activation-base-url: https://identity.savannah.com/prod/activate
+    console-login-url: https://identity-console.savannah.com/login
+    console-activation-url: https://identity-console.savannah.com/activate
+    console-password-reset-url: https://identity-console.savannah.com/reset-password
     jwt-private-key-path: ""
     jwt-public-key-path: ""
     jwt-previous-public-key-paths: ""

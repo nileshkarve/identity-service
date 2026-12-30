@@ -102,10 +102,14 @@ databaseChangeLog:
                   name: CREATED_AT
         - createIndex:
             tableName: IDENTITY_CHALLENGE
-            indexName: IDX_CHALLENGE_EXPIRES_AT
+            indexName: IDX_CHALLENGE_ACC_PRPS_CRTD
             columns:
               - column:
-                  name: EXPIRES_AT
+                  name: APPLICATION_ACCOUNT_ID
+              - column:
+                  name: PURPOSE
+              - column:
+                  name: CREATED_AT
         - createIndex:
             tableName: IDENTITY_CHALLENGE
             indexName: IDX_CHALLENGE_ACCOUNT

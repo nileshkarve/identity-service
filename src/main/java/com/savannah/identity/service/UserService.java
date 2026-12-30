@@ -23,11 +23,12 @@ public class UserService {
      private final Clock clock;
      private final Duration tokenTtl;
     private final String adminEmail;
-    public UserService(IdentityUserRepository users,IdentityRoleRepository roles,IdentityUserRoleRepository userRoles,
-            ApplicationRepository applications,ApplicationAccountRepository accounts,IdentityChallengeRepository challenges,
-            ChallengeTokenService tokens,IdentityEmailService mail,SecurityAuditService audit,Clock clock,
-            @Value("${identity.activation.token-ttl:PT24H}") Duration tokenTtl,
-            @Value("${identity.bootstrap.admin-email:}") String adminEmail) {
+    private final ApplicationUrlValidator applicationUrlValidator;
+    public UserService(IdentityUserRepository users, IdentityRoleRepository roles, IdentityUserRoleRepository userRoles,
+                       ApplicationRepository applications, ApplicationAccountRepository accounts, IdentityChallengeRepository challenges,
+                       ChallengeTokenService tokens, IdentityEmailService mail, SecurityAuditService audit, Clock clock,
+                       @Value("${identity.activation.token-ttl:PT24H}") Duration tokenTtl,
+                       @Value("${identity.bootstrap.admin-email:}") String adminEmail, ApplicationUrlValidator applicationUrlValidator) {
         this.users=users;
          this.roles=roles;
          this.userRoles=userRoles;
@@ -40,6 +41,7 @@ public class UserService {
         this.clock=clock;
         this.tokenTtl=tokenTtl;
         this.adminEmail=adminEmail;
+        this.applicationUrlValidator = applicationUrlValidator;
     }
     @Transactional public void bootstrapInitialAdmin() {
         if(adminEmail==null || adminEmail.isBlank() || !adminEmail.equals(adminEmail.trim())
@@ -71,7 +73,9 @@ public class UserService {
         String token=tokens.createToken();
         challenges.save(new IdentityChallenge(user.getId(),account.getId(),ChallengePurpose.ACCOUNT_ACTIVATION,
             user.getEmail(),tokens.hash(token),Instant.now(clock).plus(tokenTtl)));
-        mail.send(user.getEmail(),token);
+        Application application = applications.findById(account.getApplicationId()).orElseThrow();
+        applicationUrlValidator.validateApplicationEmailActivationUrl(application.getActivationUrl());
+        mail.send(user.getEmail(),token,application.getActivationUrl());
     }
     @Transactional public void assignRole(UUID userId,IdentityServiceRole role) {
         IdentityUser user=users.findById(userId).orElseThrow(()->new IllegalArgumentException("User not found"));

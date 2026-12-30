@@ -1,7 +1,7 @@
 package com.savannah.identity.service;
 
 import com.savannah.identity.dto.RegistrationRequest;
-
+import lombok.extern.slf4j.Slf4j;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import com.savannah.identity.entity.*;
@@ -10,6 +10,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.Locale;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -17,8 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+@Slf4j
 @Service
 public class ApplicationAccountRegistrationService {
+    private static final Duration COOLDOWN = Duration.ofMinutes(1);
     private final ApplicationOauthClientRepository clients;
     private final ApplicationRepository applications;
     private final IdentityUserRepository users;
@@ -33,15 +37,16 @@ public class ApplicationAccountRegistrationService {
     private final ObjectMapper mapper;
     private final Clock clock;
     private final Duration activationTtl;
+    private final ApplicationUrlValidator applicationUrlValidator;
 
     public ApplicationAccountRegistrationService(ApplicationOauthClientRepository clients,
-            ApplicationRepository applications, IdentityUserRepository users,
-            ApplicationAccountRepository accounts, IdentityChallengeRepository challenges,
-            ApplicationAccountAuthMethodRepository authMethods, ChallengeTokenService tokens,
-            IdentityEmailService email, SecurityAuditService audit,
-            IdempotencyCoordinator idempotency, RegistrationFingerprint fingerprints,
-            ObjectMapper mapper, Clock clock,
-            @Value("${identity.activation.token-ttl:PT24H}") Duration activationTtl) {
+                                                 ApplicationRepository applications, IdentityUserRepository users,
+                                                 ApplicationAccountRepository accounts, IdentityChallengeRepository challenges,
+                                                 ApplicationAccountAuthMethodRepository authMethods, ChallengeTokenService tokens,
+                                                 IdentityEmailService email, SecurityAuditService audit,
+                                                 IdempotencyCoordinator idempotency, RegistrationFingerprint fingerprints,
+                                                 ObjectMapper mapper, Clock clock,
+                                                 @Value("${identity.activation.token-ttl:PT24H}") Duration activationTtl, ApplicationUrlValidator applicationUrlValidator) {
         this.clients = clients;
         this.applications = applications;
         this.users = users;
@@ -56,6 +61,7 @@ public class ApplicationAccountRegistrationService {
         this.mapper = mapper;
         this.clock = clock;
         this.activationTtl = activationTtl;
+        this.applicationUrlValidator = applicationUrlValidator;
     }
 
     /**
@@ -72,6 +78,8 @@ public class ApplicationAccountRegistrationService {
      */
     @Transactional
     public RegistrationResult register(String authenticatedClientId, String key, RegistrationRequest request) {
+        log.info("Starting application registration for client {}", authenticatedClientId);
+        log.debug("Registration key present={}", key != null && !key.isBlank());
         if (key == null || key.isBlank() || key.length() > 255) {
             throw new IllegalArgumentException("A valid Idempotency-Key header is required");
         }
@@ -85,7 +93,8 @@ public class ApplicationAccountRegistrationService {
         Application application = applications.findById(client.getApplicationId())
                 .filter(value -> value.getStatus() == EntityStatus.ACTIVE)
                 .orElseThrow(() -> new AccessDeniedException("Application client is not active"));
-        byte[] fingerprint = fingerprints.create(request.email(), request.displayName(),
+        String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
+        byte[] fingerprint = fingerprints.create(normalizedEmail, request.displayName(),
                 request.mobileNumber(), request.authMethod());
         IdempotencyCoordinator.Decision decision;
         try {
@@ -97,6 +106,7 @@ public class ApplicationAccountRegistrationService {
                     "APPLICATION_ACCOUNT_REGISTRATION", key, fingerprint);
         }
         if (decision.kind() == IdempotencyCoordinator.Kind.REPLAY) {
+            log.info("Replaying registration for application {}", application.getCode());
             return new RegistrationResult(decision.responseStatus(), decision.responseBody());
         }
         if (decision.kind() == IdempotencyCoordinator.Kind.IN_PROGRESS) {
@@ -104,20 +114,43 @@ public class ApplicationAccountRegistrationService {
         }
         try {
             Instant now = Instant.now(clock);
-            IdentityUser user = users.findByEmail(request.email())
-                    .orElseGet(() -> users.save(new IdentityUser(request.email(), request.displayName(), request.mobileNumber())));
+            IdentityUser user = users.findByEmail(normalizedEmail)
+                    .orElseGet(() -> users.save(new IdentityUser(normalizedEmail, request.displayName(), request.mobileNumber())));
+            log.debug("Registration identity {} status {}", user.getId(), user.getStatus());
             if (user.getStatus() != EntityStatus.ACTIVE) {
+                audit.recordSystem(AuditEventType.REGISTRATION, AuditOutcome.DENIED, user.getId(), null,
+                        application.getId(), "identity-unavailable");
                 throw new IllegalStateException("Identity is not available for registration");
             }
-            if (accounts.findByIdentityUserIdAndApplicationId(user.getId(), application.getId()).isPresent()) {
-                throw new IllegalStateException("An account already exists for this application");
+            ApplicationAccount account = accounts.findByIdentityUserIdAndApplicationId(user.getId(), application.getId()).orElse(null);
+            log.debug("Registration account present={} status={}", account != null, account == null ? null : account.getStatus());
+            if (account != null) {
+                if (account.getStatus() != ApplicationAccountStatus.PENDING_VERIFICATION) {
+                    audit.recordSystem(AuditEventType.REGISTRATION, AuditOutcome.DENIED, user.getId(), account.getId(),
+                            application.getId(), "account-unavailable");
+                    throw new IllegalStateException("An account already exists for this application");
+                }
+                IdentityChallenge latest = challenges.findFirstByApplicationAccountIdAndPurposeOrderByCreatedAtDesc(
+                        account.getId(), ChallengePurpose.ACCOUNT_ACTIVATION).orElse(null);
+                Instant eligible = latest == null ? now : latest.getCreatedAt().plus(COOLDOWN);
+                log.debug("Registration cooldown eligible={} now={}", eligible, now);
+                if (now.isBefore(eligible)) {
+                    long seconds = Math.max(1, (Duration.between(now, eligible).toMillis() + 999) / 1000);
+                    throw new RegistrationCooldownException(seconds);
+                }
+                UUID accountId = account.getId();
+                challenges.findByIdentityUserIdAndApplicationAccountIdAndPurposeAndStatus(
+                        user.getId(), accountId, ChallengePurpose.ACCOUNT_ACTIVATION, ChallengeStatus.ACTIVE)
+                        .forEach(challenge -> challenge.revoke(now));
+            } else {
+                account = accounts.save(new ApplicationAccount(user.getId(), application.getId(), now));
+                authMethods.save(new ApplicationAccountAuthMethod(account.getId(), com.savannah.identity.IdentityConstants.PASSWORD, EntityStatus.DISABLED));
             }
-            ApplicationAccount account = accounts.save(new ApplicationAccount(user.getId(), application.getId(), now));
-            authMethods.save(new ApplicationAccountAuthMethod(account.getId(), com.savannah.identity.IdentityConstants.PASSWORD, EntityStatus.DISABLED));
             String token = tokens.createToken();
             challenges.save(new IdentityChallenge(user.getId(), account.getId(), ChallengePurpose.ACCOUNT_ACTIVATION,
                     user.getEmail(), tokens.hash(token), now.plus(activationTtl)));
-            email.send(user.getEmail(), token);
+            applicationUrlValidator.validateApplicationEmailActivationUrl(application.getActivationUrl());
+            email.send(user.getEmail(), token, application.getActivationUrl());
             audit.recordSystem(AuditEventType.REGISTRATION, AuditOutcome.SUCCESS, user.getId(),
                     account.getId(), application.getId(), "password-registration");
             String body = json(new RegistrationReceipt(account.getId(), ApplicationAccountStatus.PENDING_VERIFICATION, true));
@@ -128,6 +161,7 @@ public class ApplicationAccountRegistrationService {
                     idempotency.complete(recordId, 202, body);
                 }
             });
+            log.info("Registration prepared for application {} account {}", application.getCode(), account.getId());
             return new RegistrationResult(202, body);
         } catch (RuntimeException failure) {
             idempotency.fail(decision.recordId());

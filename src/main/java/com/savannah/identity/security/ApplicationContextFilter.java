@@ -24,13 +24,15 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 @Component
 public class ApplicationContextFilter extends OncePerRequestFilter {
+    private final ApplicationContinuation continuation;
     private final AuthSessionService sessions;
     private final ApplicationOauthClientRepository clients;
     private final ApplicationAccountRepository accounts;
     private final ApplicationRepository applications;
     private final SecurityAuditService audit;
     public ApplicationContextFilter(AuthSessionService sessions, ApplicationOauthClientRepository clients,
-            ApplicationAccountRepository accounts, ApplicationRepository applications, SecurityAuditService audit) {
+            ApplicationAccountRepository accounts, ApplicationRepository applications, SecurityAuditService audit, ApplicationContinuation continuation) {
+        this.continuation = continuation;
         this.sessions=sessions;
          this.clients=clients;
          this.accounts=accounts;
@@ -45,6 +47,12 @@ public class ApplicationContextFilter extends OncePerRequestFilter {
         String reference=request.getHeader("X-Application-Context");
         var client=clients.findByClientId(clientId==null?"":clientId).filter(c->c.getStatus().name().equals("ACTIVE")).orElse(null);
         var app=client==null?null:applications.findById(client.getApplicationId()).orElse(null);
+        if (app == null || app.getStatus() != com.savannah.identity.entity.EntityStatus.ACTIVE) {
+            response.setStatus(400);
+            response.setContentType("application/problem+json");
+            response.getWriter().write("{\"title\":\"Unknown or inactive OAuth client\",\"status\":400,\"errorCode\":\"invalid_client\"}");
+            return;
+        }
         String clientType=client==null?"":client.getClientType().toUpperCase(java.util.Locale.ROOT);
         if (client!=null && (clientType.contains("BFF") || clientType.contains("PUBLIC_SPA"))
                 && (request.getParameter("code_challenge")==null || !"S256".equals(request.getParameter("code_challenge_method")))) {
@@ -60,12 +68,21 @@ public class ApplicationContextFilter extends OncePerRequestFilter {
                     .map(jakarta.servlet.http.Cookie::getValue).findFirst().orElse(null);
         }
         ApplicationAuthenticationSession session=app==null?null:sessions.resolve(reference,app.getId());
-        if (session==null) { audit.recordSystem(AuditEventType.AUTHENTICATION_FAILURE,AuditOutcome.DENIED,null,null,app==null?null:app.getId(),"application-session-required");
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.setContentType("application/problem+json");
-            response.getWriter().write("{\"title\":\"Application authentication required\",\"status\":401}");
-             return;
+        if (session == null) {
+            audit.recordSystem(AuditEventType.AUTHENTICATION_FAILURE, AuditOutcome.DENIED, null, null, app.getId(), "application-session-required");
+            String accept = request.getHeader("Accept");
+            boolean jsonOnly = accept != null && accept.contains("application/json") && !accept.contains("text/html");
+            if ("GET".equals(request.getMethod()) && !jsonOnly) {
+                continuation.save(request, response, app.getCode(), request.getQueryString());
+                response.sendRedirect(app.getLoginUrl());
+            } else {
+                response.setStatus(401);
+                response.setContentType("application/problem+json");
+                String code = app.getCode().replaceAll("[^A-Za-z0-9_-]", "");
+                response.getWriter().write("{\"title\":\"Application authentication required\",\"status\":401,\"applicationCode\":\"" + code + "\"}");
             }
+            return;
+        }
         var account=accounts.findById(session.getApplicationAccountId()).orElseThrow();
         UserDetails principal = User.withUsername(account.getIdentityUserId().toString())
                 .password("")

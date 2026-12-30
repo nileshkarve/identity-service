@@ -7,6 +7,7 @@ import com.savannah.identity.repository.ApplicationRepository;
 import java.util.List;
 import java.util.Locale;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,6 +22,7 @@ import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Value;
 
+@Slf4j
 @Service
 public class ApplicationService {
     private final ApplicationRepository applications;
@@ -30,18 +32,30 @@ public class ApplicationService {
     private final Duration accessTokenTtl;
     private final String consoleRedirectUri;
     private final String consoleAdditionalRedirectUris;
+    private final String consoleLoginUrl;
+    private final String consoleActivationUrl;
+    private final String consolePasswordResetUrl;
+    private final ApplicationUrlValidator urlValidator;
 
     public ApplicationService(ApplicationRepository applications, ApplicationOauthClientRepository clients,
                               JdbcRegisteredClientRepository registeredClients, PasswordEncoder encoder,
                               @Value("${identity.oauth2.access-token-ttl:PT5M}") Duration accessTokenTtl,
                               @Value("${identity.oauth2.console-redirect-uri:http://localhost:3000/oauth/callback}") String consoleRedirectUri,
-                              @Value("${identity.oauth2.console-additional-redirect-uris:}") String consoleAdditionalRedirectUris) {
+                              @Value("${identity.oauth2.console-additional-redirect-uris:}") String consoleAdditionalRedirectUris,
+                              @Value("${identity.console.login-url:http://localhost:3000/login}") String consoleLoginUrl,
+                              @Value("${identity.console.activation-url:http://localhost:3000/activate}") String consoleActivationUrl,
+                              @Value("${identity.console.password-reset-url:http://localhost:3000/reset-password}") String consolePasswordResetUrl,
+                              ApplicationUrlValidator urlValidator) {
         this.applications = applications;
         this.clients = clients;
         this.registeredClients = registeredClients;
         this.encoder = encoder;
         this.consoleRedirectUri = consoleRedirectUri;
         this.consoleAdditionalRedirectUris = consoleAdditionalRedirectUris;
+        this.consoleLoginUrl = consoleLoginUrl;
+        this.consoleActivationUrl = consoleActivationUrl;
+        this.consolePasswordResetUrl = consolePasswordResetUrl;
+        this.urlValidator = urlValidator;
         if (accessTokenTtl.isNegative() || accessTokenTtl.isZero() || accessTokenTtl.compareTo(Duration.ofMinutes(10)) > 0)
             throw new IllegalStateException("OAuth access token TTL must be between 0 and 10 minutes");
         this.accessTokenTtl = accessTokenTtl;
@@ -49,7 +63,18 @@ public class ApplicationService {
 
     @Transactional
     public void seedConsole() {
-        applications.findByCode(com.savannah.identity.IdentityConstants.IDENTITY_CONSOLE).orElseGet(() -> applications.save(new Application(com.savannah.identity.IdentityConstants.IDENTITY_CONSOLE, "Identity Service Console")));
+        log.info("Seeding identity console application (code={})", com.savannah.identity.IdentityConstants.IDENTITY_CONSOLE);
+        urlValidator.validate(consoleLoginUrl, consoleActivationUrl, consolePasswordResetUrl);
+        Application console = applications.findByCode(com.savannah.identity.IdentityConstants.IDENTITY_CONSOLE)
+                .orElseGet(() -> applications.save(new Application(com.savannah.identity.IdentityConstants.IDENTITY_CONSOLE,
+                        "Identity Service Console", consoleLoginUrl, consoleActivationUrl, consolePasswordResetUrl)));
+        log.debug("Comparing seeded console endpoints (applicationId={})", console.getId());
+        if (!console.getLoginUrl().equals(consoleLoginUrl)
+                || !console.getActivationUrl().equals(consoleActivationUrl)
+                || !console.getPasswordResetUrl().equals(consolePasswordResetUrl)) {
+            console.update(console.getName(), console.getStatus(), consoleLoginUrl, consoleActivationUrl, consolePasswordResetUrl);
+        }
+        log.info("Seeded identity console application (id={})", console.getId());
     }
 
     @Transactional
@@ -101,22 +126,36 @@ public class ApplicationService {
     }
 
     @Transactional
-    public Application create(String code, String name) {
+    public Application create(String code, String name, String loginUrl, String activationUrl, String passwordResetUrl) {
         String normalized = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
+        log.info("Creating application (code={})", normalized);
+        urlValidator.validate(loginUrl, activationUrl, passwordResetUrl);
+        log.debug("Validating application code and name (code={}, namePresent={})", normalized, name != null && !name.isBlank());
         if (!normalized.matches("[A-Z][A-Z0-9_]{1,63}") || name == null || name.isBlank())
             throw new IllegalArgumentException("Application code and name are required");
+        log.debug("Checking application code uniqueness (code={})", normalized);
         if (applications.findByCode(normalized).isPresent())
             throw new IllegalStateException("An application with this code already exists");
-        return applications.save(new Application(normalized, name.trim()));
+        Application created = applications.save(new Application(normalized, name.trim(), loginUrl, activationUrl, passwordResetUrl));
+        log.info("Created application (id={}, code={})", created.getId(), created.getCode());
+        return created;
     }
 
     @Transactional
-    public Application update(String code, String name, EntityStatus status, Boolean googleOidcEnabled) {
+    public Application update(String code, String name, EntityStatus status, Boolean googleOidcEnabled,
+                              String loginUrl, String activationUrl, String passwordResetUrl) {
+        log.info("Updating application (code={})", code);
+        urlValidator.validate(loginUrl, activationUrl, passwordResetUrl);
+        log.debug("Validating application name and status (code={}, namePresent={}, status={})",
+                code, name != null && !name.isBlank(), status);
         Application application = applications.findByCode(code)
                 .orElseThrow(() -> new IllegalArgumentException("Application not found"));
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Application name is required");
-        application.update(name.trim(), status == null ? application.getStatus() : status);
+        application.update(name.trim(), status == null ? application.getStatus() : status,
+                loginUrl, activationUrl, passwordResetUrl);
+        log.debug("Applying Google OIDC setting (code={}, configured={})", code, googleOidcEnabled != null);
         if (googleOidcEnabled != null) application.setGoogleOidcEnabled(googleOidcEnabled);
+        log.info("Updated application (id={}, code={})", application.getId(), application.getCode());
         return application;
     }
 

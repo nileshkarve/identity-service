@@ -7,8 +7,10 @@ import com.savannah.identity.bdd.support.RecordingJavaMailSender;
 import com.savannah.identity.bdd.support.BddFixtures;
 import com.savannah.identity.entity.*;
 import com.savannah.identity.repository.*;
+import com.savannah.identity.security.GoogleRedirectError;
 import com.savannah.identity.service.AccountLinkService;
 import com.savannah.identity.service.GoogleOidcRegistrationService;
+import com.savannah.identity.service.GoogleProvisioningException;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -78,7 +80,12 @@ public class GoogleFederationSteps {
         rejected=false;
         try { google.register(clientId,issuer,subject,email,"Google User",true);
         }
-        catch (OAuth2AuthenticationException expected) { rejected=true;
+        catch (OAuth2AuthenticationException expected) {
+            rejected=true;
+        }
+        catch (GoogleProvisioningException ex) {
+            assertThat(ex.error()).isIn(GoogleRedirectError.ACCOUNT_UNAVAILABLE, GoogleRedirectError.ACCOUNT_LINK_REQUIRED);
+            rejected=true;
         }
     }
 
@@ -104,6 +111,10 @@ public class GoogleFederationSteps {
         try { google.register(clientId,issuer,subject,email,"Existing User",true);
         }
         catch (OAuth2AuthenticationException expected) { rejected=true;
+        }
+        catch (GoogleProvisioningException ex) {
+            assertThat(ex.error()).isIn(GoogleRedirectError.ACCOUNT_UNAVAILABLE, GoogleRedirectError.ACCOUNT_LINK_REQUIRED);
+            rejected=true;
         }
     }
 
@@ -193,6 +204,11 @@ public class GoogleFederationSteps {
             }
             catch (OAuth2AuthenticationException expected) { rejectedApplications++;
             }
+            catch (GoogleProvisioningException ex) {
+                assertThat(ex.error()).isIn(GoogleRedirectError.ACCOUNT_UNAVAILABLE, GoogleRedirectError.ACCOUNT_LINK_REQUIRED);
+                rejectedApplications++;
+                rejected=true;
+            }
         }
     }
 
@@ -232,6 +248,10 @@ public class GoogleFederationSteps {
         try { google.register(firstClientId, issuer, subject, email, "Google User", true);
         }
         catch (IllegalStateException expected) { firstRejected = true;
+        }
+        catch (GoogleProvisioningException ex) {
+            assertThat(ex.error()).isEqualTo(GoogleRedirectError.ACCOUNT_UNAVAILABLE);
+            firstRejected=true;
         }
         assertThat(firstRejected).isTrue();
         google.register(secondClientId, issuer, subject, email, "Google User", true);

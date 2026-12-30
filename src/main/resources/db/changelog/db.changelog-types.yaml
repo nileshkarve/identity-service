@@ -18,6 +18,10 @@ databaseChangeLog:
       name: VARCHAR_500
       value: "VARCHAR(500)"
   - property:
+      name: URL_TYPE
+      value: "VARCHAR(512)"
+      dbms: "mysql,h2"
+  - property:
       name: VARCHAR_1000
       value: "VARCHAR(1000)"
   - property:

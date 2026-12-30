@@ -1,7 +1,7 @@
 databaseChangeLog:
   - changeSet:
       id: 020-app-auth-session
-      author: identity-platform
+      author: Nilesh
       changes:
         - addUniqueConstraint:
             tableName: APPLICATION_ACCOUNT

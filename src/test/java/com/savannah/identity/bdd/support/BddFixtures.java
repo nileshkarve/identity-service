@@ -65,7 +65,7 @@ public class BddFixtures {
 
     public ApplicationClient createApplicationWithClient(String code, String clientId, String clientType,
             String scopes, String redirectUris) {
-        Application application = applications.saveAndFlush(new Application(code, code + " BDD application"));
+        Application application = applications.saveAndFlush(new Application(code, code + " BDD application", appUrl(code, "login"), appUrl(code, "activate"), appUrl(code, "reset-password")));
         ApplicationOauthClient client = clients.saveAndFlush(
                 new ApplicationOauthClient(application.getId(), clientId, clientType, scopes, redirectUris));
         return new ApplicationClient(application, client);
@@ -73,7 +73,7 @@ public class BddFixtures {
 
     public ApplicationClient createRegisteredApplicationClient(String code, String clientId, String clientType,
             String scopes, String redirectUris) {
-        Application application = applications.saveAndFlush(new Application(code, code + " BDD application"));
+        Application application = applications.saveAndFlush(new Application(code, code + " BDD application", appUrl(code, "login"), appUrl(code, "activate"), appUrl(code, "reset-password")));
         ApplicationService.ClientRegistration registration = applicationService.createClientRegistration(
                 code, clientId, clientType, scopes, redirectUris);
         return new ApplicationClient(application, registration.client());
@@ -81,7 +81,7 @@ public class BddFixtures {
 
     public PasswordAccount createActivePasswordAccount(String code, String email, String rawPassword) {
         Application application = applications.findByCode(code)
-                .orElseGet(() -> applications.saveAndFlush(new Application(code, code + " BDD application")));
+                .orElseGet(() -> applications.saveAndFlush(new Application(code, code + " BDD application", appUrl(code, "login"), appUrl(code, "activate"), appUrl(code, "reset-password"))));
         IdentityUser user = users.saveAndFlush(new IdentityUser(email, "BDD Fixture User", null));
         ApplicationAccount account = accounts.saveAndFlush(
                 new ApplicationAccount(user.getId(), application.getId(), ApplicationAccountStatus.ACTIVE));
@@ -90,6 +90,8 @@ public class BddFixtures {
                 passwordEncoder.encode(rawPassword), Instant.now()));
         return new PasswordAccount(application, user, account, rawPassword);
     }
+
+    public static String appUrl(String code, String path) { return "https://" + code.toLowerCase(java.util.Locale.ROOT).replace('_', '-') + ".savannah.test/" + path; }
 
     public PasswordAccount createActiveConsolePasswordAccount(String prefix) {
         Application console = applications.findByCode(com.savannah.identity.IdentityConstants.IDENTITY_CONSOLE)

@@ -36,6 +36,9 @@ public class IdentityPlatformSteps {
         assertThat(users.findByEmail(adminEmail)).isPresent();
         IdentityUser admin=users.findByEmail(adminEmail).orElseThrow();
         Application console=applications.findByCode("IDENTITY_CONSOLE").orElseThrow();
+        assertThat(console.getLoginUrl()).isEqualTo("http://localhost:3000/login");
+        assertThat(console.getActivationUrl()).isEqualTo("http://localhost:3000/activate");
+        assertThat(console.getPasswordResetUrl()).isEqualTo("http://localhost:3000/reset-password");
         ApplicationAccount account=accounts.findByIdentityUserIdAndApplicationId(admin.getId(),console.getId()).orElseThrow();
         assertThat(account.getStatus()).isEqualTo(ApplicationAccountStatus.PENDING_VERIFICATION);
         assertThat(mail.activationEmailSent()).isTrue();
@@ -54,6 +57,53 @@ public class IdentityPlatformSteps {
     @Then("the administrator authenticates using the database-backed console account")
     public void adminCanAuthenticate() {
         client.get().uri("/api/v1/users/me").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD)).exchange().expectStatus().isOk();
+    }
+    @When("the administrator creates and updates an application with its own browser URLs")
+    public void createAndUpdateApplicationUrls() {
+        var created = client.post().uri("/api/v1/applications").headers(h -> h.setBasicAuth(adminEmail, ADMIN_PASSWORD))
+                .contentType(MediaType.APPLICATION_JSON).body(applicationRequest("KOSHBASE", "https://koshbase.savannah.com"))
+                .exchange().returnResult(String.class);
+        assertThat(created.getStatus().value()).isEqualTo(200);
+        assertThat(created.getResponseBody()).contains("https://koshbase.savannah.com/login");
+        var listed = client.get().uri("/api/v1/applications").headers(h -> h.setBasicAuth(adminEmail, ADMIN_PASSWORD))
+                .exchange().returnResult(String.class);
+        assertThat(listed.getStatus().value()).isEqualTo(200);
+        assertThat(listed.getResponseBody()).contains("https://koshbase.savannah.com/activate", "https://koshbase.savannah.com/reset-password");
+        int before = jdbc.queryForObject("SELECT COUNT(*) FROM APPLICATION_AUDIT WHERE CODE='KOSHBASE'", Integer.class);
+        var updated = client.patch().uri("/api/v1/applications/KOSHBASE").headers(h -> h.setBasicAuth(adminEmail, ADMIN_PASSWORD))
+                .contentType(MediaType.APPLICATION_JSON).body(Map.of("name", "KoshBase", "status", "ACTIVE", "googleOidcEnabled", false,
+                        "loginUrl", "https://koshbase.savannah.com/sign-in", "activationUrl", "https://koshbase.savannah.com/activate-account",
+                        "passwordResetUrl", "https://koshbase.savannah.com/forgot-password"))
+                .exchange().returnResult(String.class);
+        assertThat(updated.getStatus().value()).isEqualTo(200);
+        assertThat(updated.getResponseBody()).contains("https://koshbase.savannah.com/sign-in");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM APPLICATION_AUDIT WHERE CODE='KOSHBASE'", Integer.class)).isGreaterThan(before);
+    }
+
+    @Then("invalid or unknown application URL fields are rejected as problem details")
+    public void rejectInvalidApplicationUrls() {
+        Map<String, Object> valid = applicationRequest("URLCHECK", "https://urlcheck.savannah.com");
+        for (String invalidUrl : new String[] {"", "not-a-url", "ftp://urlcheck.savannah.com/login",
+                "https://urlcheck.savannah.com/login#fragment", "https://user:pass@urlcheck.savannah.com/login",
+                "https://urlcheck.savannah.com/bad path"}) {
+            Map<String, Object> body = new java.util.HashMap<>(valid);
+            body.put("loginUrl", invalidUrl);
+            var response = client.post().uri("/api/v1/applications").headers(h -> h.setBasicAuth(adminEmail, ADMIN_PASSWORD))
+                    .contentType(MediaType.APPLICATION_JSON).body(body).exchange().returnResult(String.class);
+            assertThat(response.getStatus().value()).isEqualTo(400);
+            assertThat(response.getResponseHeaders().getContentType().toString()).startsWith("application/problem+json");
+            assertThat(response.getResponseBody()).contains("\"title\"", "\"status\":400", "error.validation");
+        }
+        Map<String, Object> unknown = new java.util.HashMap<>(valid);
+        unknown.put("unrecognized", true);
+        var response = client.post().uri("/api/v1/applications").headers(h -> h.setBasicAuth(adminEmail, ADMIN_PASSWORD))
+                .contentType(MediaType.APPLICATION_JSON).body(unknown).exchange().returnResult(String.class);
+        assertThat(response.getStatus().value()).isEqualTo(400);
+    }
+
+    private Map<String, Object> applicationRequest(String code, String host) {
+        return Map.of("code", code, "name", code + " application", "loginUrl", host + "/login",
+                "activationUrl", host + "/activate", "passwordResetUrl", host + "/reset-password");
     }
     @Then("the administrator can inspect the user's Envers revision history")
     public void inspectAuditHistory() {
@@ -93,16 +143,23 @@ public class IdentityPlatformSteps {
     }
     @Then("the console user can manage applications but cannot create users")
     public void serviceUserRbac() {
-        client.post().uri("/api/v1/applications").headers(h->h.setBasicAuth(SERVICE_USER_EMAIL,SERVICE_USER_PASSWORD))
-            .contentType(MediaType.APPLICATION_JSON).body(Map.of("code","SAVANNAH","name","Savannah ERP"))
-            .exchange().expectStatus().isOk();
+        var created = client.post().uri("/api/v1/applications").headers(h->h.setBasicAuth(SERVICE_USER_EMAIL,SERVICE_USER_PASSWORD))
+            .contentType(MediaType.APPLICATION_JSON).body(Map.of("code","SAVANNAH","name","Savannah ERP",
+                "loginUrl","https://savannah.savannah.test/login","activationUrl","https://savannah.savannah.test/activate",
+                "passwordResetUrl","https://savannah.savannah.test/reset-password"))
+            .exchange().returnResult(String.class);
+        assertThat(created.getStatus().value()).isEqualTo(200);
+        assertThat(created.getResponseBody()).contains("https://savannah.savannah.test/login");
         client.patch().uri("/api/v1/applications/SAVANNAH").headers(h->h.setBasicAuth(SERVICE_USER_EMAIL,SERVICE_USER_PASSWORD))
-            .contentType(MediaType.APPLICATION_JSON).body(Map.of("name","Savannah ERP Application","status","ACTIVE"))
+            .contentType(MediaType.APPLICATION_JSON).body(Map.of("name","Savannah ERP Application","status","ACTIVE","googleOidcEnabled",false,
+                "loginUrl","https://savannah.savannah.test/login-v2","activationUrl","https://savannah.savannah.test/activate-v2",
+                "passwordResetUrl","https://savannah.savannah.test/reset-v2"))
             .exchange().expectStatus().isOk();
         client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(SERVICE_USER_EMAIL,SERVICE_USER_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON).body(Map.of("email","forbidden@identity.test","displayName","Forbidden User"))
             .exchange().expectStatus().isForbidden();
     }
+
     @When("a mail delivery failure occurs while an administrator creates a user")
     public void simulateMailFailure() {
         mail.failNextSend();
