@@ -2,7 +2,6 @@ package com.savannah.identity.bdd.support;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
-import org.springframework.mail.javamail.JavaMailSender;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.common.ConsoleNotifier;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
@@ -14,7 +13,9 @@ import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 @TestConfiguration
 public class BddTestConfiguration {
-    @Bean @Primary RecordingJavaMailSender recordingJavaMailSender() { return new RecordingJavaMailSender(); }
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(BddTestConfiguration.class);
+    @Bean @Primary RecordingJavaMailSender recordingJavaMailSender() { return new RecordingJavaMailSender();
+    }
 
     @Bean(destroyMethod = "stop")
     WireMockServer googleOidcWireMock() {
@@ -22,8 +23,7 @@ public class BddTestConfiguration {
                 .port(9561)
                 .notifier(new ConsoleNotifier(true)));
         server.start();
-        System.out.println("[WireMock Google OIDC] Started at http://localhost:9561");
-        System.out.println("[WireMock Google OIDC] Stubs: GET /.well-known/openid-configuration, GET /jwks, GET /userinfo, POST /token");
+        LOGGER.info("Google OIDC WireMock started on port 9561");
         server.stubFor(get(urlEqualTo("/.well-known/openid-configuration"))
                 .willReturn(okJson(resource("wiremock/google/openid-configuration.json"))));
         server.stubFor(get(urlEqualTo("/jwks"))
@@ -36,6 +36,19 @@ public class BddTestConfiguration {
         return server;
     }
 
+    @Bean(destroyMethod = "stop")
+    WireMockServer kmsWireMock() {
+        WireMockServer server = new WireMockServer(WireMockConfiguration.options()
+                .port(9562)
+                .notifier(new ConsoleNotifier(true)));
+        server.start();
+        LOGGER.info("GCP KMS WireMock started on port 9562");
+        server.stubFor(get(urlPathMatching("/v1/.+:publicKey"))
+                .willReturn(okJson(resource("wiremock/kms/publicKey.json"))));
+        server.stubFor(post(urlPathMatching("/v1/.+:asymmetricSign"))
+                .willReturn(okJson(resource("wiremock/kms/asymmetricSign.json"))));
+        return server;
+    }
     @Bean
     ClientRegistrationRepository clientRegistrationRepository() {
         ClientRegistration google = ClientRegistration.withRegistrationId("google")
@@ -65,3 +78,4 @@ public class BddTestConfiguration {
     }
 
 }
+

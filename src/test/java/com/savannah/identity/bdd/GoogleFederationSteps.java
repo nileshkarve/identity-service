@@ -4,24 +4,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.savannah.identity.bdd.support.RecordingJavaMailSender;
-import com.savannah.identity.domain.*;
+import com.savannah.identity.bdd.support.BddFixtures;
+import com.savannah.identity.entity.*;
 import com.savannah.identity.repository.*;
+import com.savannah.identity.security.GoogleRedirectError;
 import com.savannah.identity.service.AccountLinkService;
 import com.savannah.identity.service.GoogleOidcRegistrationService;
+import com.savannah.identity.service.GoogleProvisioningException;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
-import java.net.URI;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 
 public class GoogleFederationSteps {
     @Autowired ApplicationRepository applications;
-    @Autowired ApplicationOauthClientRepository clients;
     @Autowired IdentityUserRepository users;
     @Autowired ApplicationAccountRepository accounts;
     @Autowired ApplicationAccountAuthMethodRepository methods;
@@ -29,6 +27,7 @@ public class GoogleFederationSteps {
     @Autowired GoogleOidcRegistrationService google;
     @Autowired AccountLinkService links;
     @Autowired RecordingJavaMailSender mail;
+    @Autowired BddFixtures fixtures;
 
     private Application application;
     private String clientId;
@@ -45,10 +44,12 @@ public class GoogleFederationSteps {
     private int rejectedApplications;
 
     @Given("a Savannah application with Google sign-in enabled")
-    public void enabledSavannah() { setUpApplication(true); }
+    public void enabledSavannah() { setUpApplication(true);
+    }
 
     @Given("a Personal application with Google sign-in disabled")
-    public void disabledPersonal() { setUpApplication(false); }
+    public void disabledPersonal() { setUpApplication(false);
+    }
 
     @When("a verified Google identity registers for that application")
     public void registerGoogle() {
@@ -61,7 +62,7 @@ public class GoogleFederationSteps {
 
     @Then("the account is active with Google enabled and no activation email")
     public void googleIsActiveWithoutEmail() {
-        IdentityUser user=users.findByEmailIgnoreCase(email).orElseThrow();
+        IdentityUser user=users.findByEmail(email).orElseThrow();
         ApplicationAccount account=accounts.findByIdentityUserIdAndApplicationId(user.getId(),application.getId()).orElseThrow();
         assertThat(user.getEmailVerifiedAt()).isNotNull();
         assertThat(account.getStatus()).isEqualTo(ApplicationAccountStatus.ACTIVE);
@@ -77,14 +78,21 @@ public class GoogleFederationSteps {
         issuer="http://localhost:9561";
         subject="google-subject-"+UUID.randomUUID();
         rejected=false;
-        try { google.register(clientId,issuer,subject,email,"Google User",true); }
-        catch (OAuth2AuthenticationException expected) { rejected=true; }
+        try { google.register(clientId,issuer,subject,email,"Google User",true);
+        }
+        catch (OAuth2AuthenticationException expected) {
+            rejected=true;
+        }
+        catch (GoogleProvisioningException ex) {
+            assertThat(ex.error()).isIn(GoogleRedirectError.ACCOUNT_UNAVAILABLE, GoogleRedirectError.ACCOUNT_LINK_REQUIRED);
+            rejected=true;
+        }
     }
 
     @Then("the Personal account is not created and Google remains disabled")
     public void personalGoogleBlocked() {
         assertThat(rejected).isTrue();
-        assertThat(users.findByEmailIgnoreCase(email)).isEmpty();
+        assertThat(users.findByEmail(email)).isEmpty();
         assertThat(application.isGoogleOidcEnabled()).isFalse();
     }
 
@@ -100,15 +108,21 @@ public class GoogleFederationSteps {
     @When("Google registration uses only the matching email")
     public void matchingEmailOnly() {
         rejected=false;
-        try { google.register(clientId,issuer,subject,email,"Existing User",true); }
-        catch (OAuth2AuthenticationException expected) { rejected=true; }
+        try { google.register(clientId,issuer,subject,email,"Existing User",true);
+        }
+        catch (OAuth2AuthenticationException expected) { rejected=true;
+        }
+        catch (GoogleProvisioningException ex) {
+            assertThat(ex.error()).isIn(GoogleRedirectError.ACCOUNT_UNAVAILABLE, GoogleRedirectError.ACCOUNT_LINK_REQUIRED);
+            rejected=true;
+        }
     }
 
     @Then("the external identity is not linked by email matching")
     public void emailMatchCannotLink() {
         assertThat(rejected).isTrue();
         assertThat(externalIdentities.findByIssuerAndSubject(issuer,subject)).isEmpty();
-        assertThat(users.findByEmailIgnoreCase(email).orElseThrow().getId()).isEqualTo(owner.getId());
+        assertThat(users.findByEmail(email).orElseThrow().getId()).isEqualTo(owner.getId());
     }
 
     @Given("an active application account requests an account-link challenge")
@@ -120,14 +134,14 @@ public class GoogleFederationSteps {
         mail.clear();
         links.request(email,application.getCode());
         String message=mail.latestMessage().getText();
-        String url=message.lines().filter(line->line.startsWith("http")).findFirst().orElseThrow();
-        challengeToken=URLDecoder.decode(URI.create(url).getRawQuery().substring("accountLinkToken=".length()),StandardCharsets.UTF_8);
+        challengeToken=fixtures.extractLinkToken(message,"accountLinkToken");
         issuer="http://localhost:9561";
         subject="link-subject-"+UUID.randomUUID();
     }
 
     @When("the owner completes the challenge with a verified Google identity")
-    public void completeLink() { assertThat(links.complete(email,challengeToken,issuer,subject,email,true)).isTrue(); }
+    public void completeLink() { assertThat(links.complete(email,challengeToken,issuer,subject,email,true)).isTrue();
+    }
 
     @Then("the identity is linked, can be disabled, and can be relinked after fresh proof")
     public void unlinkAndRelink() {
@@ -139,8 +153,7 @@ public class GoogleFederationSteps {
         assertThat(external.getUnlinkedAt()).isNotNull();
         links.request(email,application.getCode());
         String message=mail.latestMessage().getText();
-        String url=message.lines().filter(line->line.startsWith("http")).reduce((first,last)->last).orElseThrow();
-        String fresh=URLDecoder.decode(URI.create(url).getRawQuery().substring("accountLinkToken=".length()),StandardCharsets.UTF_8);
+        String fresh=fixtures.extractLinkToken(message,"accountLinkToken");
         assertThat(links.complete(email,fresh,issuer,subject,email,true)).isTrue();
         assertThat(externalIdentities.findByIssuerAndSubject(issuer,subject).orElseThrow().getStatus())
                 .isEqualTo(EntityStatus.ACTIVE);
@@ -153,7 +166,7 @@ public class GoogleFederationSteps {
         subject="owned-subject-"+UUID.randomUUID();
         email="other-owner-"+UUID.randomUUID()+"@identity.test";
         google.register(clientId,issuer,subject,email,"Owner",true);
-        owner=users.findByEmailIgnoreCase(email).orElseThrow();
+        owner=users.findByEmail(email).orElseThrow();
         account=accounts.findByIdentityUserIdAndApplicationId(owner.getId(),application.getId()).orElseThrow();
     }
 
@@ -164,8 +177,7 @@ public class GoogleFederationSteps {
         accounts.saveAndFlush(new ApplicationAccount(other.getId(),application.getId(),ApplicationAccountStatus.ACTIVE));
         links.request(otherEmail,application.getCode());
         String message=mail.latestMessage().getText();
-        String url=message.lines().filter(line->line.startsWith("http")).findFirst().orElseThrow();
-        String token=URLDecoder.decode(URI.create(url).getRawQuery().substring("accountLinkToken=".length()),StandardCharsets.UTF_8);
+        String token=fixtures.extractLinkToken(message,"accountLinkToken");
         assertThatThrownBy(()->links.complete(otherEmail,token,issuer,subject,otherEmail,true))
                 .isInstanceOf(IllegalStateException.class);
     }
@@ -177,24 +189,33 @@ public class GoogleFederationSteps {
     }
 
     @Given("a globally disabled Google identity has accounts in two enabled applications")
-    public void globallyDisabledAcrossApplications() { prepareGlobalStatusAcrossApplications(EntityStatus.DISABLED); }
+    public void globallyDisabledAcrossApplications() { prepareGlobalStatusAcrossApplications(EntityStatus.DISABLED);
+    }
 
     @Given("a globally locked Google identity has accounts in two enabled applications")
-    public void globallyLockedAcrossApplications() { prepareGlobalStatusAcrossApplications(EntityStatus.LOCKED); }
+    public void globallyLockedAcrossApplications() { prepareGlobalStatusAcrossApplications(EntityStatus.LOCKED);
+    }
 
     @When("the identity attempts Google login to either application")
     public void globalStatusBlocksApplications() {
         rejectedApplications = 0;
         for (String id : new String[] { firstClientId, secondClientId }) {
-            try { google.register(id, issuer, subject, email, "Google User", true); }
-            catch (OAuth2AuthenticationException expected) { rejectedApplications++; }
+            try { google.register(id, issuer, subject, email, "Google User", true);
+            }
+            catch (OAuth2AuthenticationException expected) { rejectedApplications++;
+            }
+            catch (GoogleProvisioningException ex) {
+                assertThat(ex.error()).isIn(GoogleRedirectError.ACCOUNT_UNAVAILABLE, GoogleRedirectError.ACCOUNT_LINK_REQUIRED);
+                rejectedApplications++;
+                rejected=true;
+            }
         }
     }
 
     @Then("Google login is rejected for both application accounts")
     public void verifyGlobalBlock() {
         assertThat(rejectedApplications).isEqualTo(2);
-        assertThat(users.findByEmailIgnoreCase(email).orElseThrow().getStatus())
+        assertThat(users.findByEmail(email).orElseThrow().getStatus())
                 .isIn(EntityStatus.DISABLED, EntityStatus.LOCKED);
         assertThat(accounts.findByIdentityUserIdAndApplicationId(owner.getId(), firstApplicationId)
                 .orElseThrow().getStatus()).isEqualTo(ApplicationAccountStatus.ACTIVE);
@@ -211,7 +232,7 @@ public class GoogleFederationSteps {
         firstApplicationId = application.getId();
         firstClientId = clientId;
         google.register(firstClientId, issuer, subject, email, "Google User", true);
-        owner = users.findByEmailIgnoreCase(email).orElseThrow();
+        owner = users.findByEmail(email).orElseThrow();
         ApplicationAccount first = accounts.findByIdentityUserIdAndApplicationId(owner.getId(), firstApplicationId).orElseThrow();
         first.changeStatus(ApplicationAccountStatus.DISABLED);
         accounts.saveAndFlush(first);
@@ -224,8 +245,14 @@ public class GoogleFederationSteps {
     @When("the identity retries Google login in each application")
     public void appScopedRetry() {
         boolean firstRejected = false;
-        try { google.register(firstClientId, issuer, subject, email, "Google User", true); }
-        catch (IllegalStateException expected) { firstRejected = true; }
+        try { google.register(firstClientId, issuer, subject, email, "Google User", true);
+        }
+        catch (IllegalStateException expected) { firstRejected = true;
+        }
+        catch (GoogleProvisioningException ex) {
+            assertThat(ex.error()).isEqualTo(GoogleRedirectError.ACCOUNT_UNAVAILABLE);
+            firstRejected=true;
+        }
         assertThat(firstRejected).isTrue();
         google.register(secondClientId, issuer, subject, email, "Google User", true);
     }
@@ -247,7 +274,7 @@ public class GoogleFederationSteps {
         issuer = "http://localhost:9561";
         subject = "global-status-subject-" + UUID.randomUUID();
         google.register(firstClientId, issuer, subject, email, "Google User", true);
-        owner = users.findByEmailIgnoreCase(email).orElseThrow();
+        owner = users.findByEmail(email).orElseThrow();
 
         setUpApplication(true);
         secondClientId = clientId;
@@ -257,12 +284,13 @@ public class GoogleFederationSteps {
     }
 
     private void setUpApplication(boolean googleEnabled) {
-        String code="APP_"+UUID.randomUUID().toString().replace("-","").substring(0,10).toUpperCase();
-        application=new Application(code,code);
+        String code=fixtures.uniqueCode("APP");
+        String generatedClientId="google-client-"+UUID.randomUUID();
+        var applicationClient = fixtures.createApplicationWithClient(code, generatedClientId, "OIDC", "openid,email", null);
+        application=applicationClient.application();
         application.setGoogleOidcEnabled(googleEnabled);
         application=applications.saveAndFlush(application);
-        clientId="google-client-"+UUID.randomUUID();
-        clients.saveAndFlush(new ApplicationOauthClient(application.getId(),clientId,"OIDC", "openid,email"));
+        clientId=applicationClient.client().getClientId();
         rejected=false;
     }
 }

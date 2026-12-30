@@ -2,16 +2,14 @@ package com.savannah.identity.bdd;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.savannah.identity.domain.IdentityUser;
+import com.savannah.identity.entity.IdentityUser;
 import com.savannah.identity.repository.IdentityUserRepository;
 import com.savannah.identity.service.EmailChangeService;
 import com.savannah.identity.bdd.support.RecordingJavaMailSender;
+import com.savannah.identity.bdd.support.BddFixtures;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
-import java.net.URI;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,6 +19,7 @@ public class AuditBoundarySteps {
     @Autowired EmailChangeService emailChanges;
     @Autowired RecordingJavaMailSender mail;
     @Autowired JdbcTemplate jdbc;
+    @Autowired BddFixtures fixtures;
 
     private String email;
     private String nextEmail;
@@ -38,10 +37,7 @@ public class AuditBoundarySteps {
     @When("the email-change challenge is requested and redeemed")
     public void changeEmail() {
         emailChanges.request(email, nextEmail);
-        String link = mail.latestMessageTo(nextEmail).getText().lines()
-                .filter(line -> line.startsWith("http")).findFirst().orElseThrow();
-        String token = URLDecoder.decode(URI.create(link).getRawQuery()
-                .substring("emailChangeToken=".length()), StandardCharsets.UTF_8);
+        String token = fixtures.extractLinkToken(mail.latestMessageTo(nextEmail).getText(), "emailChangeToken");
         assertThat(emailChanges.complete(email, token)).isTrue();
     }
 
@@ -51,11 +47,18 @@ public class AuditBoundarySteps {
                 + "('EMAIL_CHANGE_REQUESTED','EMAIL_CHANGE_COMPLETED')", Integer.class)).isGreaterThanOrEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM IDENTITY_USER_AUDIT", Integer.class))
                 .isGreaterThan(revisionsBefore);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES "
-                + "WHERE TABLE_NAME='IDENTITY_AUDIT_EVENT_AUD'", Integer.class)).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS "
-                + "WHERE TABLE_NAME='IDENTITY_CHALLENGE_AUDIT' AND COLUMN_NAME='TOKEN_HASH'", Integer.class)).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS "
-                + "WHERE TABLE_NAME='IDEMPOTENCY_RECORD_AUDIT' AND COLUMN_NAME='REQUEST_HASH'", Integer.class)).isZero();
+        for (String table : new String[] { "APP_AUTH_SESSION_AUDIT", "IDEMPOTENCY_RECORD_AUDIT",
+                "APP_LOGIN_RATE_LIMIT_AUDIT", "IDENTITY_AUDIT_EVENT_AUDIT" }) {
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME=?",
+                    Integer.class, table)).as("table %s does not exist", table).isZero();
+        }
+        for (String[] sensitiveColumn : new String[][] {
+                { "IDENTITY_CHALLENGE_AUDIT", "TOKEN_HASH" },
+                { "EXTERNAL_IDENTITY_AUDIT", "ISSUER_SUBJECT_HASH" } }) {
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS "
+                    + "WHERE TABLE_NAME=? AND COLUMN_NAME=?", Integer.class,
+                    sensitiveColumn[0], sensitiveColumn[1]))
+                    .as("sensitive column %s.%s is not audited", sensitiveColumn[0], sensitiveColumn[1]).isZero();
+        }
     }
 }

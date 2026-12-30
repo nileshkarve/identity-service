@@ -2,8 +2,8 @@ package com.savannah.identity.bdd;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.savannah.identity.domain.ApplicationAccount;
-import com.savannah.identity.domain.ApplicationAccountStatus;
+import com.savannah.identity.entity.ApplicationAccount;
+import com.savannah.identity.entity.ApplicationAccountStatus;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;

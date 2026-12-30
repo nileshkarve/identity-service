@@ -1,5 +1,5 @@
 package com.savannah.identity.service;
-import com.savannah.identity.domain.*;
+import com.savannah.identity.entity.*;
 import com.savannah.identity.repository.*;
 import java.time.Clock;
 import java.time.Duration;
@@ -11,26 +11,44 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UserService {
-    private final IdentityUserRepository users; private final IdentityRoleRepository roles;
-    private final IdentityUserRoleRepository userRoles; private final ApplicationRepository applications;
-    private final ApplicationAccountRepository accounts; private final IdentityChallengeRepository challenges;
-    private final ChallengeTokenService tokens; private final ActivationEmailService mail;
-    private final SecurityAuditService audit; private final Clock clock; private final Duration tokenTtl; private final String adminEmail;
-    public UserService(IdentityUserRepository users,IdentityRoleRepository roles,IdentityUserRoleRepository userRoles,
-            ApplicationRepository applications,ApplicationAccountRepository accounts,IdentityChallengeRepository challenges,
-            ChallengeTokenService tokens,ActivationEmailService mail,SecurityAuditService audit,Clock clock,
-            @Value("${identity.activation.token-ttl:PT24H}") Duration tokenTtl,
-            @Value("${identity.bootstrap.admin-email:}") String adminEmail) {
-        this.users=users; this.roles=roles; this.userRoles=userRoles; this.applications=applications; this.accounts=accounts;
-        this.challenges=challenges; this.tokens=tokens; this.mail=mail; this.audit=audit; this.clock=clock;
-        this.tokenTtl=tokenTtl; this.adminEmail=adminEmail;
+    private final IdentityUserRepository users;
+    private final IdentityRoleRepository roles;
+    private final IdentityUserRoleRepository userRoles;
+    private final ApplicationRepository applications;
+    private final ApplicationAccountRepository accounts;
+    private final IdentityChallengeRepository challenges;
+    private final ChallengeTokenService tokens;
+    private final IdentityEmailService mail;
+    private final SecurityAuditService audit;
+     private final Clock clock;
+     private final Duration tokenTtl;
+    private final String adminEmail;
+    private final ApplicationUrlValidator applicationUrlValidator;
+    public UserService(IdentityUserRepository users, IdentityRoleRepository roles, IdentityUserRoleRepository userRoles,
+                       ApplicationRepository applications, ApplicationAccountRepository accounts, IdentityChallengeRepository challenges,
+                       ChallengeTokenService tokens, IdentityEmailService mail, SecurityAuditService audit, Clock clock,
+                       @Value("${identity.activation.token-ttl:PT24H}") Duration tokenTtl,
+                       @Value("${identity.bootstrap.admin-email:}") String adminEmail, ApplicationUrlValidator applicationUrlValidator) {
+        this.users=users;
+         this.roles=roles;
+         this.userRoles=userRoles;
+         this.applications=applications;
+        this.accounts=accounts;
+        this.challenges=challenges;
+         this.tokens=tokens;
+         this.mail=mail;
+         this.audit=audit;
+        this.clock=clock;
+        this.tokenTtl=tokenTtl;
+        this.adminEmail=adminEmail;
+        this.applicationUrlValidator = applicationUrlValidator;
     }
     @Transactional public void bootstrapInitialAdmin() {
         if(adminEmail==null || adminEmail.isBlank() || !adminEmail.equals(adminEmail.trim())
                 || !adminEmail.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))
             throw new IllegalStateException("IDENTITY_SERVICE_ADMIN_EMAIL must be set to a valid email address");
-        IdentityUser user=users.findByEmailIgnoreCase(adminEmail).orElseGet(()->users.save(new IdentityUser(adminEmail,adminEmail,null)));
-        Application console=applications.findByCode("IDENTITY_CONSOLE").orElseThrow();
+        IdentityUser user=users.findByEmail(adminEmail).orElseGet(()->users.save(new IdentityUser(adminEmail,adminEmail,null)));
+        Application console=applications.findByCode(com.savannah.identity.IdentityConstants.IDENTITY_CONSOLE).orElseThrow();
         ApplicationAccount account=accounts.findByIdentityUserIdAndApplicationId(user.getId(),console.getId()).orElse(null);
         if(account==null) {
             account=accounts.save(new ApplicationAccount(user.getId(),console.getId(),Instant.now(clock)));
@@ -40,9 +58,9 @@ public class UserService {
         assignRoleInternal(user.getId(),IdentityServiceRole.IDENTITY_SERVICE_ADMIN);
     }
     @Transactional public IdentityUser createConsoleUser(String email,String displayName,String mobileNumber,IdentityServiceRole role) {
-        IdentityUser user=users.findByEmailIgnoreCase(email).orElseGet(()->users.save(new IdentityUser(email,displayName,mobileNumber)));
+        IdentityUser user=users.findByEmail(email).orElseGet(()->users.save(new IdentityUser(email,displayName,mobileNumber)));
         if(user.getStatus()!=EntityStatus.ACTIVE) throw new IllegalStateException("Disabled global identities cannot receive a console account");
-        Application console=applications.findByCode("IDENTITY_CONSOLE").orElseThrow();
+        Application console=applications.findByCode(com.savannah.identity.IdentityConstants.IDENTITY_CONSOLE).orElseThrow();
         if(accounts.findByIdentityUserIdAndApplicationId(user.getId(),console.getId()).isPresent())
             throw new IllegalStateException("A console account already exists for this user");
         ApplicationAccount account=accounts.save(new ApplicationAccount(user.getId(),console.getId(),Instant.now(clock)));
@@ -55,7 +73,9 @@ public class UserService {
         String token=tokens.createToken();
         challenges.save(new IdentityChallenge(user.getId(),account.getId(),ChallengePurpose.ACCOUNT_ACTIVATION,
             user.getEmail(),tokens.hash(token),Instant.now(clock).plus(tokenTtl)));
-        mail.send(user.getEmail(),token);
+        Application application = applications.findById(account.getApplicationId()).orElseThrow();
+        applicationUrlValidator.validateApplicationEmailActivationUrl(application.getActivationUrl());
+        mail.send(user.getEmail(),token,application.getActivationUrl());
     }
     @Transactional public void assignRole(UUID userId,IdentityServiceRole role) {
         IdentityUser user=users.findById(userId).orElseThrow(()->new IllegalArgumentException("User not found"));
@@ -84,9 +104,11 @@ public class UserService {
     @Transactional(readOnly=true) public IdentityUser getUser(UUID userId) {
         return users.findById(userId).orElseThrow(()->new IllegalArgumentException("User not found"));
     }
-    @Transactional(readOnly=true) public List<IdentityUser> listUsers() { return users.findAll(); }
+    @Transactional(readOnly=true) public List<IdentityUser> listUsers() { return users.findAll();
+    }
     @Transactional public IdentityUser updatePreferredLanguage(String email,String language) {
-        IdentityUser user=users.findByEmailIgnoreCase(email).orElseThrow(()->new IllegalArgumentException("User not found"));
-        user.updateProfile(user.getDisplayName(),language,user.getMobileNumber()); return user;
+        IdentityUser user=users.findByEmail(email).orElseThrow(()->new IllegalArgumentException("User not found"));
+        user.updateProfile(user.getDisplayName(),language,user.getMobileNumber());
+        return user;
     }
 }

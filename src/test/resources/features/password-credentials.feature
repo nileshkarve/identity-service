@@ -20,3 +20,13 @@ Feature: Application password lockout
     Then the account is temporarily locked
     When the account is successfully authenticated
     Then the temporary lock is cleared
+
+  Scenario: HTTP password failures persist a temporary lock across authentication exceptions
+    Given an active password account is ready for application "HTTP_LOCKOUT"
+    When five wrong passwords are submitted through the HTTP session login
+    Then the lockout persists and blocks a sixth HTTP login attempt
+
+  Scenario: Public password reset endpoints do not require a CSRF token
+    Given an active password account is ready for application "HTTP_RESET"
+    When unauthenticated password reset endpoints are called without a CSRF token
+    Then password reset requests do not fail CSRF validation

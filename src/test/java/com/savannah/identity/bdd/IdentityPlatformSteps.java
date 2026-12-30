@@ -1,7 +1,7 @@
 package com.savannah.identity.bdd;
 import static org.assertj.core.api.Assertions.assertThat;
 import com.savannah.identity.bdd.support.RecordingJavaMailSender;
-import com.savannah.identity.domain.*;
+import com.savannah.identity.entity.*;
 import com.savannah.identity.repository.*;
 import io.cucumber.java.en.*;
 import java.util.Map;
@@ -33,9 +33,12 @@ public class IdentityPlatformSteps {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM APPLICATION WHERE CODE='IDENTITY_CONSOLE'",Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT CODE FROM APPLICATION WHERE CODE='IDENTITY_CONSOLE'",String.class)).isEqualTo("IDENTITY_CONSOLE");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM IDENTITY_ROLE",Integer.class)).isEqualTo(2);
-        assertThat(users.findByEmailIgnoreCase(adminEmail)).isPresent();
-        IdentityUser admin=users.findByEmailIgnoreCase(adminEmail).orElseThrow();
+        assertThat(users.findByEmail(adminEmail)).isPresent();
+        IdentityUser admin=users.findByEmail(adminEmail).orElseThrow();
         Application console=applications.findByCode("IDENTITY_CONSOLE").orElseThrow();
+        assertThat(console.getLoginUrl()).isEqualTo("http://localhost:3000/login");
+        assertThat(console.getActivationUrl()).isEqualTo("http://localhost:3000/activate");
+        assertThat(console.getPasswordResetUrl()).isEqualTo("http://localhost:3000/reset-password");
         ApplicationAccount account=accounts.findByIdentityUserIdAndApplicationId(admin.getId(),console.getId()).orElseThrow();
         assertThat(account.getStatus()).isEqualTo(ApplicationAccountStatus.PENDING_VERIFICATION);
         assertThat(mail.activationEmailSent()).isTrue();
@@ -55,9 +58,56 @@ public class IdentityPlatformSteps {
     public void adminCanAuthenticate() {
         client.get().uri("/api/v1/users/me").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD)).exchange().expectStatus().isOk();
     }
+    @When("the administrator creates and updates an application with its own browser URLs")
+    public void createAndUpdateApplicationUrls() {
+        var created = client.post().uri("/api/v1/applications").headers(h -> h.setBasicAuth(adminEmail, ADMIN_PASSWORD))
+                .contentType(MediaType.APPLICATION_JSON).body(applicationRequest("KOSHBASE", "https://koshbase.savannah.com"))
+                .exchange().returnResult(String.class);
+        assertThat(created.getStatus().value()).isEqualTo(200);
+        assertThat(created.getResponseBody()).contains("https://koshbase.savannah.com/login");
+        var listed = client.get().uri("/api/v1/applications").headers(h -> h.setBasicAuth(adminEmail, ADMIN_PASSWORD))
+                .exchange().returnResult(String.class);
+        assertThat(listed.getStatus().value()).isEqualTo(200);
+        assertThat(listed.getResponseBody()).contains("https://koshbase.savannah.com/activate", "https://koshbase.savannah.com/reset-password");
+        int before = jdbc.queryForObject("SELECT COUNT(*) FROM APPLICATION_AUDIT WHERE CODE='KOSHBASE'", Integer.class);
+        var updated = client.patch().uri("/api/v1/applications/KOSHBASE").headers(h -> h.setBasicAuth(adminEmail, ADMIN_PASSWORD))
+                .contentType(MediaType.APPLICATION_JSON).body(Map.of("name", "KoshBase", "status", "ACTIVE", "googleOidcEnabled", false,
+                        "loginUrl", "https://koshbase.savannah.com/sign-in", "activationUrl", "https://koshbase.savannah.com/activate-account",
+                        "passwordResetUrl", "https://koshbase.savannah.com/forgot-password"))
+                .exchange().returnResult(String.class);
+        assertThat(updated.getStatus().value()).isEqualTo(200);
+        assertThat(updated.getResponseBody()).contains("https://koshbase.savannah.com/sign-in");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM APPLICATION_AUDIT WHERE CODE='KOSHBASE'", Integer.class)).isGreaterThan(before);
+    }
+
+    @Then("invalid or unknown application URL fields are rejected as problem details")
+    public void rejectInvalidApplicationUrls() {
+        Map<String, Object> valid = applicationRequest("URLCHECK", "https://urlcheck.savannah.com");
+        for (String invalidUrl : new String[] {"", "not-a-url", "ftp://urlcheck.savannah.com/login",
+                "https://urlcheck.savannah.com/login#fragment", "https://user:pass@urlcheck.savannah.com/login",
+                "https://urlcheck.savannah.com/bad path"}) {
+            Map<String, Object> body = new java.util.HashMap<>(valid);
+            body.put("loginUrl", invalidUrl);
+            var response = client.post().uri("/api/v1/applications").headers(h -> h.setBasicAuth(adminEmail, ADMIN_PASSWORD))
+                    .contentType(MediaType.APPLICATION_JSON).body(body).exchange().returnResult(String.class);
+            assertThat(response.getStatus().value()).isEqualTo(400);
+            assertThat(response.getResponseHeaders().getContentType().toString()).startsWith("application/problem+json");
+            assertThat(response.getResponseBody()).contains("\"title\"", "\"status\":400", "error.validation");
+        }
+        Map<String, Object> unknown = new java.util.HashMap<>(valid);
+        unknown.put("unrecognized", true);
+        var response = client.post().uri("/api/v1/applications").headers(h -> h.setBasicAuth(adminEmail, ADMIN_PASSWORD))
+                .contentType(MediaType.APPLICATION_JSON).body(unknown).exchange().returnResult(String.class);
+        assertThat(response.getStatus().value()).isEqualTo(400);
+    }
+
+    private Map<String, Object> applicationRequest(String code, String host) {
+        return Map.of("code", code, "name", code + " application", "loginUrl", host + "/login",
+                "activationUrl", host + "/activate", "passwordResetUrl", host + "/reset-password");
+    }
     @Then("the administrator can inspect the user's Envers revision history")
     public void inspectAuditHistory() {
-        IdentityUser admin=users.findByEmailIgnoreCase(adminEmail).orElseThrow();
+        IdentityUser admin=users.findByEmail(adminEmail).orElseThrow();
         client.get().uri("/api/v1/admin/users/{id}/history",admin.getId())
             .headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD)).exchange().expectStatus().isOk();
     }
@@ -77,7 +127,7 @@ public class IdentityPlatformSteps {
     @Then("the password-bearing creation request is rejected without creating the account")
     public void passwordBearingRequestRejected() {
         assertThat(lastStatus).isEqualTo(400);
-        assertThat(users.findByEmailIgnoreCase("password-field@identity.test")).isEmpty();
+        assertThat(users.findByEmail("password-field@identity.test")).isEmpty();
     }
     @When("the administrator creates a console user and the user activates the account")
     public void createAndActivateServiceUser() {
@@ -93,16 +143,23 @@ public class IdentityPlatformSteps {
     }
     @Then("the console user can manage applications but cannot create users")
     public void serviceUserRbac() {
-        client.post().uri("/api/v1/applications").headers(h->h.setBasicAuth(SERVICE_USER_EMAIL,SERVICE_USER_PASSWORD))
-            .contentType(MediaType.APPLICATION_JSON).body(Map.of("code","SAVANNAH","name","Savannah ERP"))
-            .exchange().expectStatus().isOk();
+        var created = client.post().uri("/api/v1/applications").headers(h->h.setBasicAuth(SERVICE_USER_EMAIL,SERVICE_USER_PASSWORD))
+            .contentType(MediaType.APPLICATION_JSON).body(Map.of("code","SAVANNAH","name","Savannah ERP",
+                "loginUrl","https://savannah.savannah.test/login","activationUrl","https://savannah.savannah.test/activate",
+                "passwordResetUrl","https://savannah.savannah.test/reset-password"))
+            .exchange().returnResult(String.class);
+        assertThat(created.getStatus().value()).isEqualTo(200);
+        assertThat(created.getResponseBody()).contains("https://savannah.savannah.test/login");
         client.patch().uri("/api/v1/applications/SAVANNAH").headers(h->h.setBasicAuth(SERVICE_USER_EMAIL,SERVICE_USER_PASSWORD))
-            .contentType(MediaType.APPLICATION_JSON).body(Map.of("name","Savannah ERP Application","status","ACTIVE"))
+            .contentType(MediaType.APPLICATION_JSON).body(Map.of("name","Savannah ERP Application","status","ACTIVE","googleOidcEnabled",false,
+                "loginUrl","https://savannah.savannah.test/login-v2","activationUrl","https://savannah.savannah.test/activate-v2",
+                "passwordResetUrl","https://savannah.savannah.test/reset-v2"))
             .exchange().expectStatus().isOk();
         client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(SERVICE_USER_EMAIL,SERVICE_USER_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON).body(Map.of("email","forbidden@identity.test","displayName","Forbidden User"))
             .exchange().expectStatus().isForbidden();
     }
+
     @When("a mail delivery failure occurs while an administrator creates a user")
     public void simulateMailFailure() {
         mail.failNextSend();
@@ -114,7 +171,7 @@ public class IdentityPlatformSteps {
     @Then("the failed registration leaves no orphaned identity or activation email")
     public void verifyMailRollback() {
         assertThat(lastStatus).isEqualTo(500);
-        assertThat(users.findByEmailIgnoreCase(ROLLBACK_EMAIL)).isEmpty();
+        assertThat(users.findByEmail(ROLLBACK_EMAIL)).isEmpty();
         assertThat(mail.activationEmailSent()).isFalse();
     }
     @When("the administrator creates a user with mixed-case email and a valid E.164 mobile number")
@@ -127,7 +184,7 @@ public class IdentityPlatformSteps {
     @Then("the original email casing is preserved and case-insensitive duplicates and invalid input are rejected")
     public void assertEmailAndMobileRules() {
         assertThat(lastStatus).isEqualTo(202);
-        assertThat(users.findByEmailIgnoreCase("mixed.case@identity.test").orElseThrow().getEmail()).isEqualTo("Mixed.Case@Identity.Test");
+        assertThat(users.findByEmail("mixed.case@identity.test").orElseThrow().getEmail()).isEqualTo("Mixed.Case@Identity.Test");
         client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON).body(Map.of("email","mixed.case@identity.test","displayName","Duplicate"))
             .exchange().expectStatus().is4xxClientError();
@@ -142,7 +199,8 @@ public class IdentityPlatformSteps {
     public void resendUnknownEmail() {
         var response=client.post().uri("/api/v1/public/activations/resend").contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("email","unknown@identity.test","applicationCode","SAVANNAH")).exchange().returnResult(String.class);
-        lastStatus=response.getStatus().value(); capturedResponse=response.getResponseBody();
+        lastStatus=response.getStatus().value();
+        capturedResponse=response.getResponseBody();
     }
     @Then("the response is accepted without revealing whether the email exists")
     public void genericResendAccepted() {
@@ -155,7 +213,8 @@ public class IdentityPlatformSteps {
         var result=client.post().uri("/api/v1/public/activations").header("Accept-Language","hi")
             .contentType(MediaType.APPLICATION_JSON).body(Map.of("token","tampered-token","newPassword",ADMIN_PASSWORD))
             .exchange().returnResult(String.class);
-        lastStatus=result.getStatus().value(); capturedResponse=result.getResponseBody();
+        lastStatus=result.getStatus().value();
+        capturedResponse=result.getResponseBody();
     }
     @Then("the validation problem response is localized in Hindi")
     public void assertHindiValidation() {

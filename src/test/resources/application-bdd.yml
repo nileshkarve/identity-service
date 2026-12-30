@@ -1,21 +1,13 @@
 server:
-  port: 8081
   servlet:
     context-path: /bdd
+
 spring:
   datasource:
     url: jdbc:h2:mem:identity-service-bdd;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
     username: identity-service-bdd
-    password:
+    password: ""
     driver-class-name: org.h2.Driver
-  jpa:
-    open-in-view: false
-    generate-ddl: false
-    hibernate:
-      ddl-auto: validate
-  liquibase:
-    enabled: true
-    change-log: classpath:db/changelog/db.changelog-master.yaml
   mail:
     username: identity-service@localhost.invalid
   security:
@@ -23,12 +15,8 @@ spring:
       client:
         registration:
           google:
-            client-id: ${GOOGLE_OIDC_CLIENT_ID:identity-google-local}
-            client-secret: ${GOOGLE_OIDC_CLIENT_SECRET:bdd-google-secret}
-            client-authentication-method: client_secret_basic
-            authorization-grant-type: authorization_code
-            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
-            scope: openid,profile,email
+            client-id: identity-google-local
+            client-secret: bdd-google-secret
         provider:
           google:
             authorization-uri: http://localhost:9561/authorize
@@ -36,17 +24,33 @@ spring:
             user-info-uri: http://localhost:9561/userinfo
             user-name-attribute: sub
             jwk-set-uri: http://localhost:9561/jwks
+
 identity:
+  defaults:
+    issuer: http://localhost:8081/bdd
+    db-url: jdbc:h2:mem:identity-service-bdd;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    db-username: identity-service-bdd
+    db-driver: org.h2.Driver
+    console-redirect-uri: http://localhost:3000/oauth/callback
+    activation-base-url: http://localhost:8081/bdd/activate
+    console-login-url: http://localhost:3000/login
+    console-activation-url: http://localhost:3000/activate
+    console-password-reset-url: http://localhost:3000/reset-password
+  oauth2:
+    console-additional-redirect-uris: ${identity.oauth2.issuer}/swagger-ui/oauth2-redirect.html
+  app-session:
+    hmac-key: YmRkLWxvY2FsLWtleS10aGF0LWlzLWxvbmdlci10aGFuLTMyLWNoYXJhY3RlcnM=
+    ttl: PT8H
+  idempotency:
+    hmac-key: bdd-local-key-that-is-longer-than-32-characters
   oidc:
     google:
       expected-issuer: http://localhost:9561
-  idempotency:
-    hmac-key: bdd-local-key-that-is-longer-than-32-characters
   db:
     provider: h2
   bootstrap:
     admin-email: bdd-admin@identity.test
   activation:
-    base-url: http://localhost:8081/bdd/activate
+    base-url: ${identity.defaults.activation-base-url}
     token-ttl: PT24H
     resend-cooldown: PT1S

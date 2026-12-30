@@ -1,25 +1,32 @@
 server:
-  port: 8081
   servlet:
     context-path: /prod
-spring:
-  security:
-    oauth2:
-      client:
-        registration:
-          google:
-            client-id: ${GOOGLE_OIDC_CLIENT_ID}
-            client-secret: ${GOOGLE_OIDC_CLIENT_SECRET}
-        provider:
-          google:
-            issuer-uri: ${GOOGLE_OIDC_ISSUER:https://accounts.google.com}
-  datasource:
-    url: jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/identity-service?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC
-    username: ${DB_USERNAME:identity-service}
-    password: ${IDENTITY_DB_PROD_PASSWORD:}
-    driver-class-name: com.mysql.cj.jdbc.Driver
+
 identity:
+  application-urls:
+    require-https: true
+  oauth2:
+    console-additional-redirect-uris: ""
+  defaults:
+    issuer: https://identity.savannah.com/prod
+    db-url: jdbc:mysql://identity-prod-db:3306/identity-service?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC
+    db-username: identity-service
+    db-driver: com.mysql.cj.jdbc.Driver
+    console-redirect-uri: https://identity-console.savannah.com/oauth/callback
+    activation-base-url: https://identity.savannah.com/prod/activate
+    console-login-url: https://identity-console.savannah.com/login
+    console-activation-url: https://identity-console.savannah.com/activate
+    console-password-reset-url: https://identity-console.savannah.com/reset-password
+    jwt-private-key-path: ""
+    jwt-public-key-path: ""
+    jwt-previous-public-key-paths: ""
+    kms-key-version: ""
+    kms-previous-key-versions: ""
   db:
-    provider: ${IDENTITY_DB_PROVIDER:mysql}
-  activation:
-    base-url: ${IDENTITY_ACTIVATION_BASE_URL}
+    provider: mysql
+
+springdoc:
+  swagger-ui:
+    enabled: false
+  api-docs:
+    enabled: false

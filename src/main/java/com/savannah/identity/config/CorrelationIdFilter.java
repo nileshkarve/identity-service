@@ -16,8 +16,13 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
     @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain) throws ServletException,IOException {
         String supplied=request.getHeader(HEADER);
         String id=supplied!=null && supplied.matches("[A-Za-z0-9._-]{1,80}")?supplied:UUID.randomUUID().toString();
-        MDC.put("correlationId",id); response.setHeader(HEADER,id);
-        try { chain.doFilter(request,response); }
-        finally { MDC.remove("correlationId"); MDC.remove("actorId"); MDC.remove("clientId"); }
+        MDC.put("correlationId",id);
+        response.setHeader(HEADER,id);
+        try { chain.doFilter(request,response);
+        }
+        finally { MDC.remove("correlationId");
+         MDC.remove("actorId");
+         MDC.remove("clientId");
+        }
     }
 }

@@ -9,19 +9,25 @@ databaseChangeLog:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { primaryKey: true, primaryKeyName: PK_IDENTITY_USER, nullable: false }
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: PK_IDENTITY_USER
+                    nullable: false
               - column:
                   name: CREATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: UPDATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: EMAIL
                   type: ${EMAIL_ADDRESS}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: MOBILE_NUMBER
                   type: ${MOBILE_NUMBER}
@@ -40,7 +46,8 @@ databaseChangeLog:
               - column:
                   name: STATUS
                   type: ${VARCHAR_50}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
         - addUniqueConstraint:
             tableName: IDENTITY_USER
             columnNames: EMAIL
@@ -56,19 +63,25 @@ databaseChangeLog:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { primaryKey: true, primaryKeyName: PK_IDENTITY_ROLE, nullable: false }
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: PK_IDENTITY_ROLE
+                    nullable: false
               - column:
                   name: CREATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: UPDATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: ROLE_CODE
                   type: ${VARCHAR_64}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: DESCRIPTION
                   type: ${VARCHAR_255}
@@ -87,23 +100,30 @@ databaseChangeLog:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { primaryKey: true, primaryKeyName: PK_IDENTITY_USER_ROLE, nullable: false }
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: PK_IDENTITY_USER_ROLE
+                    nullable: false
               - column:
                   name: CREATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: UPDATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: IDENTITY_USER_ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: IDENTITY_ROLE_ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
         - addUniqueConstraint:
             tableName: IDENTITY_USER_ROLE
             columnNames: IDENTITY_USER_ID, IDENTITY_ROLE_ID
@@ -112,7 +132,8 @@ databaseChangeLog:
             tableName: IDENTITY_USER_ROLE
             indexName: IDX_IDENTITY_USER_ROLE_ROLE
             columns:
-              - column: { name: IDENTITY_ROLE_ID }
+              - column:
+                  name: IDENTITY_ROLE_ID
         - addForeignKeyConstraint:
             baseTableName: IDENTITY_USER_ROLE
             baseColumnNames: IDENTITY_USER_ID
@@ -136,23 +157,30 @@ databaseChangeLog:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { primaryKey: true, primaryKeyName: PK_APPLICATION, nullable: false }
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: PK_APPLICATION
+                    nullable: false
               - column:
                   name: CREATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: UPDATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: CODE
                   type: ${VARCHAR_64}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: NAME
                   type: ${VARCHAR_160}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: GOOGLE_OIDC_ENABLED
                   type: ${BOOLEAN}
@@ -160,9 +188,25 @@ databaseChangeLog:
                   constraints:
                     nullable: false
               - column:
+                  name: LOGIN_URL
+                  type: ${URL_TYPE}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ACTIVATION_URL
+                  type: ${URL_TYPE}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: PASSWORD_RESET_URL
+                  type: ${URL_TYPE}
+                  constraints:
+                    nullable: false
+              - column:
                   name: STATUS
                   type: ${VARCHAR_50}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
         - addUniqueConstraint:
             tableName: APPLICATION
             columnNames: CODE
@@ -178,34 +222,41 @@ databaseChangeLog:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: CREATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: UPDATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: IDENTITY_USER_ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: APPLICATION_ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: STATUS
                   type: ${VARCHAR_50}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: EMAIL_VERIFIED_AT
                   type: ${TIMESTAMP}
               - column:
                   name: REGISTERED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: ACTIVATED_AT
                   type: ${TIMESTAMP}
@@ -213,6 +264,8 @@ databaseChangeLog:
                   name: FAILED_LOGIN_ATTEMPTS
                   type: ${INT}
                   defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
               - column:
                   name: LAST_FAILED_LOGIN_AT
                   type: ${TIMESTAMP}
@@ -231,7 +284,8 @@ databaseChangeLog:
             tableName: APPLICATION_ACCOUNT
             indexName: IDX_APP_ACCT_APPLICATION
             columns:
-              - column: { name: APPLICATION_ID }
+              - column:
+                  name: APPLICATION_ID
         - addForeignKeyConstraint:
             baseTableName: APPLICATION_ACCOUNT
             baseColumnNames: IDENTITY_USER_ID
@@ -255,27 +309,35 @@ databaseChangeLog:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { primaryKey: true, primaryKeyName: PK_APP_ACCT_AUTH_METHOD, nullable: false }
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: PK_APP_ACCT_AUTH_METHOD
+                    nullable: false
               - column:
                   name: CREATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: UPDATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: APPLICATION_ACCOUNT_ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: METHOD_TYPE
                   type: ${VARCHAR_50}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: STATUS
                   type: ${VARCHAR_50}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
         - addUniqueConstraint:
             tableName: APP_ACCOUNT_AUTH_METHOD
             columnNames: APPLICATION_ACCOUNT_ID, METHOD_TYPE
@@ -297,41 +359,40 @@ databaseChangeLog:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { primaryKey: true, primaryKeyName: PK_APP_PASSWORD_CREDENTIAL, nullable: false }
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: PK_APP_PASSWORD_CREDENTIAL
+                    nullable: false
               - column:
                   name: CREATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: UPDATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: APPLICATION_ACCOUNT_ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: PASSWORD_HASH
                   type: ${PASSWORD_HASH}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: PASSWORD_CHANGED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
-              - column:
-                  name: FAILED_ATTEMPTS
-                  type: ${INT}
-                  constraints: { nullable: false }
-              - column:
-                  name: LAST_FAILED_AT
-                  type: ${TIMESTAMP}
-              - column:
-                  name: LOCKED_UNTIL
-                  type: ${TIMESTAMP}
+                  constraints:
+                    nullable: false
               - column:
                   name: STATUS
                   type: ${VARCHAR_50}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
         - addUniqueConstraint:
             tableName: APP_PASSWORD_CREDENTIAL
             columnNames: APPLICATION_ACCOUNT_ID
@@ -353,42 +414,53 @@ databaseChangeLog:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { primaryKey: true, primaryKeyName: PK_EXTERNAL_IDENTITY, nullable: false }
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: PK_EXTERNAL_IDENTITY
+                    nullable: false
               - column:
                   name: CREATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: UPDATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: IDENTITY_USER_ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: ISSUER
                   type: ${OIDC_IDENTIFIER}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: SUBJECT
                   type: ${OIDC_SUBJECT}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: ISSUER_SUBJECT_HASH
                   type: ${HASH_SHA256}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: PROVIDER_EMAIL
                   type: ${EMAIL_ADDRESS}
               - column:
                   name: EMAIL_VERIFIED
                   type: ${BOOLEAN}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: STATUS
                   type: ${VARCHAR_50}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: LINKED_AT
                   type: ${TIMESTAMP}
@@ -403,7 +475,8 @@ databaseChangeLog:
             tableName: EXTERNAL_IDENTITY
             indexName: IDX_EXTERNAL_IDENTITY_USER
             columns:
-              - column: { name: IDENTITY_USER_ID }
+              - column:
+                  name: IDENTITY_USER_ID
         - addForeignKeyConstraint:
             baseTableName: EXTERNAL_IDENTITY
             baseColumnNames: IDENTITY_USER_ID
@@ -421,34 +494,46 @@ databaseChangeLog:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { primaryKey: true, primaryKeyName: PK_APPLICATION_OAUTH_CLIENT, nullable: false }
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: PK_APPLICATION_OAUTH_CLIENT
+                    nullable: false
               - column:
                   name: CREATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: UPDATED_AT
                   type: ${TIMESTAMP}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: APPLICATION_ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: CLIENT_ID
                   type: ${VARCHAR_255}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: CLIENT_TYPE
                   type: ${VARCHAR_50}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: ALLOWED_SCOPES
                   type: ${VARCHAR_2000}
               - column:
+                  name: REDIRECT_URIS
+                  type: ${VARCHAR_2000}
+              - column:
                   name: STATUS
                   type: ${VARCHAR_50}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
         - addUniqueConstraint:
             tableName: APPLICATION_OAUTH_CLIENT
             columnNames: CLIENT_ID
@@ -457,7 +542,8 @@ databaseChangeLog:
             tableName: APPLICATION_OAUTH_CLIENT
             indexName: IDX_APP_OAUTH_APPLICATION
             columns:
-              - column: { name: APPLICATION_ID }
+              - column:
+                  name: APPLICATION_ID
         - addForeignKeyConstraint:
             baseTableName: APPLICATION_OAUTH_CLIENT
             baseColumnNames: APPLICATION_ID
@@ -476,11 +562,13 @@ databaseChangeLog:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REV
                   type: ${LONG}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REVTYPE
                   type: ${TINYINT}
@@ -521,18 +609,19 @@ databaseChangeLog:
             referencedTableName: REVINFO
             referencedColumnNames: REV
             constraintName: FK_IDENTITY_USER_AUDIT_REV
-
         - createTable:
             tableName: IDENTITY_ROLE_AUDIT
             columns:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REV
                   type: ${LONG}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REVTYPE
                   type: ${TINYINT}
@@ -558,18 +647,19 @@ databaseChangeLog:
             referencedTableName: REVINFO
             referencedColumnNames: REV
             constraintName: FK_IDENTITY_ROLE_AUDIT_REV
-
         - createTable:
             tableName: IDENTITY_USER_ROLE_AUDIT
             columns:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REV
                   type: ${LONG}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REVTYPE
                   type: ${TINYINT}
@@ -595,18 +685,19 @@ databaseChangeLog:
             referencedTableName: REVINFO
             referencedColumnNames: REV
             constraintName: FK_USER_ROLE_AUD_REV
-
         - createTable:
             tableName: APPLICATION_AUDIT
             columns:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REV
                   type: ${LONG}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REVTYPE
                   type: ${TINYINT}
@@ -626,6 +717,15 @@ databaseChangeLog:
                   name: GOOGLE_OIDC_ENABLED
                   type: ${BOOLEAN}
               - column:
+                  name: LOGIN_URL
+                  type: ${URL_TYPE}
+              - column:
+                  name: ACTIVATION_URL
+                  type: ${URL_TYPE}
+              - column:
+                  name: PASSWORD_RESET_URL
+                  type: ${URL_TYPE}
+              - column:
                   name: STATUS
                   type: ${VARCHAR_50}
         - addPrimaryKey:
@@ -638,18 +738,19 @@ databaseChangeLog:
             referencedTableName: REVINFO
             referencedColumnNames: REV
             constraintName: FK_APPLICATION_AUDIT_REV
-
         - createTable:
             tableName: APPLICATION_ACCOUNT_AUDIT
             columns:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REV
                   type: ${LONG}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REVTYPE
                   type: ${TINYINT}
@@ -696,18 +797,19 @@ databaseChangeLog:
             referencedTableName: REVINFO
             referencedColumnNames: REV
             constraintName: FK_APP_ACCOUNT_AUD_REV
-
         - createTable:
             tableName: APP_ACCOUNT_AUTH_METHOD_AUDIT
             columns:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REV
                   type: ${LONG}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REVTYPE
                   type: ${TINYINT}
@@ -736,18 +838,19 @@ databaseChangeLog:
             referencedTableName: REVINFO
             referencedColumnNames: REV
             constraintName: FK_APP_ACCT_AUTH_AUD_REV
-
         - createTable:
             tableName: APP_PASSWORD_CREDENTIAL_AUDIT
             columns:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REV
                   type: ${LONG}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REVTYPE
                   type: ${TINYINT}
@@ -764,15 +867,6 @@ databaseChangeLog:
                   name: PASSWORD_CHANGED_AT
                   type: ${TIMESTAMP}
               - column:
-                  name: FAILED_ATTEMPTS
-                  type: ${INT}
-              - column:
-                  name: LAST_FAILED_AT
-                  type: ${TIMESTAMP}
-              - column:
-                  name: LOCKED_UNTIL
-                  type: ${TIMESTAMP}
-              - column:
                   name: STATUS
                   type: ${VARCHAR_50}
         - addPrimaryKey:
@@ -785,18 +879,19 @@ databaseChangeLog:
             referencedTableName: REVINFO
             referencedColumnNames: REV
             constraintName: FK_APP_PASSWORD_AUD_REV
-
         - createTable:
             tableName: EXTERNAL_IDENTITY_AUDIT
             columns:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REV
                   type: ${LONG}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REVTYPE
                   type: ${TINYINT}
@@ -815,9 +910,6 @@ databaseChangeLog:
               - column:
                   name: SUBJECT
                   type: ${OIDC_SUBJECT}
-              - column:
-                  name: ISSUER_SUBJECT_HASH
-                  type: ${HASH_SHA256}
               - column:
                   name: PROVIDER_EMAIL
                   type: ${EMAIL_ADDRESS}
@@ -843,18 +935,19 @@ databaseChangeLog:
             referencedTableName: REVINFO
             referencedColumnNames: REV
             constraintName: FK_EXTERNAL_IDENTITY_AUDIT_REV
-
         - createTable:
             tableName: APP_OAUTH_CLIENT_AUDIT
             columns:
               - column:
                   name: ID
                   type: ${UUID}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REV
                   type: ${LONG}
-                  constraints: { nullable: false }
+                  constraints:
+                    nullable: false
               - column:
                   name: REVTYPE
                   type: ${TINYINT}
@@ -875,6 +968,9 @@ databaseChangeLog:
                   type: ${VARCHAR_50}
               - column:
                   name: ALLOWED_SCOPES
+                  type: ${VARCHAR_2000}
+              - column:
+                  name: REDIRECT_URIS
                   type: ${VARCHAR_2000}
               - column:
                   name: STATUS

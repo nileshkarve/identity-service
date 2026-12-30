@@ -1,5 +1,5 @@
 package com.savannah.identity.repository;
-import com.savannah.identity.domain.IdentityRole;
+import com.savannah.identity.entity.IdentityRole;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;

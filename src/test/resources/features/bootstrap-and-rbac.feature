@@ -6,6 +6,10 @@ Feature: Console bootstrap and role-based access control
     And the administrator can inspect the user's Envers revision history
     And the consumed activation token cannot be replayed
 
+  Scenario: The administrator can create, update and validate application-owned browser URLs
+    When the administrator creates and updates an application with its own browser URLs
+    Then invalid or unknown application URL fields are rejected as problem details
+
   Scenario: Console user creation never accepts a plaintext password
     When the administrator submits a password field during console user creation
     Then the password-bearing creation request is rejected without creating the account

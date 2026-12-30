@@ -2,7 +2,7 @@ package com.savannah.identity.bdd;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.savannah.identity.service.GoogleOidcClaimsValidator;
+import com.savannah.identity.service.GoogleOidcRegistrationService;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -13,7 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 public class GoogleOidcSteps {
 
     @Autowired
-    private GoogleOidcClaimsValidator validator;
+    private GoogleOidcRegistrationService validator;
 
     private String issuer;
     private String subject;
@@ -59,8 +59,7 @@ public class GoogleOidcSteps {
     @When("the Identity Service validates Google claims")
     public void validateGoogleClaims() {
         try {
-            validator.validate(issuer, subject, audiences, emailVerified, expiresAt,
-                    "http://localhost:9561", "identity-google-local", Instant.now());
+            validator.validateClaims(issuer, subject, audiences, emailVerified, expiresAt, "identity-google-local", Instant.now());
             accepted = true;
         } catch (org.springframework.security.oauth2.core.OAuth2AuthenticationException rejected) {
             accepted = false;

@@ -3,8 +3,9 @@ package com.savannah.identity.bdd;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.savannah.identity.domain.Application;
-import com.savannah.identity.domain.ApplicationOauthClient;
+import com.savannah.identity.dto.RegistrationRequest;
+import com.savannah.identity.entity.Application;
+import com.savannah.identity.entity.ApplicationOauthClient;
 import com.savannah.identity.repository.ApplicationAccountRepository;
 import com.savannah.identity.repository.ApplicationOauthClientRepository;
 import com.savannah.identity.repository.ApplicationRepository;
@@ -16,7 +17,7 @@ import com.savannah.identity.service.ApplicationAccountRegistrationService;
 import com.savannah.identity.service.ApplicationPasswordService;
 import com.savannah.identity.service.IdempotencyConflictException;
 import com.savannah.identity.bdd.support.RecordingJavaMailSender;
-import com.savannah.identity.domain.*;
+import com.savannah.identity.entity.*;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -74,7 +75,7 @@ public class ApplicationRegistrationSteps {
     @When("the BFF submits a passwordless registration")
     public void submitRegistration() {
         result = registrations.register(clientId, idempotencyKey,
-                new ApplicationAccountRegistrationService.RegistrationRequest(email, "Registration User", null, "PASSWORD"));
+                new com.savannah.identity.dto.RegistrationRequest(email, "Registration User", null, "PASSWORD"));
     }
 
     @Then("the application account is pending and one activation email was sent")
@@ -87,7 +88,7 @@ public class ApplicationRegistrationSteps {
     @When("the same registration is retried with the same idempotency key")
     public void replayRegistration() {
         var replay = registrations.register(clientId, idempotencyKey,
-                new ApplicationAccountRegistrationService.RegistrationRequest(email, "Registration User", null, "PASSWORD"));
+                new com.savannah.identity.dto.RegistrationRequest(email, "Registration User", null, "PASSWORD"));
         assertThat(replay).isEqualTo(result);
     }
 
@@ -99,13 +100,14 @@ public class ApplicationRegistrationSteps {
     @When("the same key is reused for a different registration")
     public void conflictingRegistration() {
         assertThatThrownBy(() -> registrations.register(clientId, idempotencyKey,
-                new ApplicationAccountRegistrationService.RegistrationRequest(email, "Different Name", null, "PASSWORD")))
+                new com.savannah.identity.dto.RegistrationRequest(email, "Different Name", null, "PASSWORD")))
                 .isInstanceOf(IdempotencyConflictException.class);
         conflict = true;
     }
 
     @Then("the registration request conflicts")
-    public void assertConflict() { assertThat(conflict).isTrue(); }
+    public void assertConflict() { assertThat(conflict).isTrue();
+    }
 
     @When("the BFF includes an untrusted application code or a password in its request")
     public void untrustedRegistrationFields() {
@@ -122,33 +124,36 @@ public class ApplicationRegistrationSteps {
     @Then("the untrusted fields are rejected without creating an account")
     public void untrustedFieldsRejected() {
         assertThat(conflict).isTrue();
-        assertThat(users.findByEmailIgnoreCase(email)).isEmpty();
+        assertThat(users.findByEmail(email)).isEmpty();
     }
 
     @When("the BFF registration email delivery fails")
     public void registrationEmailFails() {
         mail.failNextSend();
         assertThatThrownBy(() -> registrations.register(clientId, idempotencyKey,
-                new ApplicationAccountRegistrationService.RegistrationRequest(email, "Registration User", null, "PASSWORD")))
+                new com.savannah.identity.dto.RegistrationRequest(email, "Registration User", null, "PASSWORD")))
                 .isInstanceOf(MailSendException.class);
     }
 
     @Then("the failed registration leaves no global user or application account")
     public void assertNoOrphan() {
-        assertThat(users.findByEmailIgnoreCase(email)).isEmpty();
+        assertThat(users.findByEmail(email)).isEmpty();
         assertThat(mail.activationEmailSent()).isFalse();
     }
 
     @When("the activation link sets a password for that account")
     public void activateWithPassword() {
-        String token = tokenFrom(mail.latestMessage().getText());
+        String messageText = mail.latestMessage().getText();
+        assert messageText != null;
+        String token = tokenFrom(messageText);
         activation.activate(token, "Savannah-Password-A-123");
     }
 
     @Then("the password authenticates only the Savannah application account")
     public void passwordIsApplicationScoped() {
-        assertThat(passwords.authenticate(email, appCode, "Savannah-Password-A-123", "192.0.2.10")).isTrue();
-        assertThat(passwords.authenticate(email, secondAppCode, "Savannah-Password-A-123", "192.0.2.10")).isFalse();
+        assertThat(passwords.authenticate(email, appCode, "Savannah-Password-A-123", "192.0.2.10")).isNotNull();
+        assertThatThrownBy(() -> passwords.authenticate(email, secondAppCode, "Savannah-Password-A-123", "192.0.2.10"))
+                .isInstanceOf(org.springframework.security.authentication.BadCredentialsException.class);
     }
 
     @Given("a second password application has a separate BFF client")
@@ -161,21 +166,23 @@ public class ApplicationRegistrationSteps {
     @When("the same global email registers for the second application")
     public void registerSecondApp() {
         var second = registrations.register(secondClientId, UUID.randomUUID().toString(),
-                new ApplicationAccountRegistrationService.RegistrationRequest(email, "Registration User", null, "PASSWORD"));
+                new RegistrationRequest(email, "Registration User", null, "PASSWORD"));
         assertThat(second.status()).isEqualTo(202);
-        String token = tokenFrom(mail.latestMessage().getText());
+        String messageText = mail.latestMessage().getText();
+        assert messageText != null;
+        String token = tokenFrom(messageText);
         activation.activate(token, "Personal-Password-B-456");
     }
 
     @Then("the global user has two accounts with isolated passwords")
     public void assertTwoAccounts() {
-        var user = users.findByEmailIgnoreCase(email).orElseThrow();
+        var user = users.findByEmail(email).orElseThrow();
         assertThat(accounts.findByIdentityUserIdAndApplicationId(user.getId(),
                 applications.findByCode(appCode).orElseThrow().getId())).isPresent();
         assertThat(accounts.findByIdentityUserIdAndApplicationId(user.getId(),
                 applications.findByCode(secondAppCode).orElseThrow().getId())).isPresent();
-        assertThat(passwords.authenticate(email, appCode, "Savannah-Password-A-123", "192.0.2.11")).isTrue();
-        assertThat(passwords.authenticate(email, secondAppCode, "Personal-Password-B-456", "192.0.2.11")).isTrue();
+        assertThat(passwords.authenticate(email, appCode, "Savannah-Password-A-123", "192.0.2.11")).isNotNull();
+        assertThat(passwords.authenticate(email, secondAppCode, "Personal-Password-B-456", "192.0.2.11")).isNotNull();
         assertThatThrownBy(() -> passwords.authenticate(email, appCode, "Personal-Password-B-456", "192.0.2.12"))
                 .isInstanceOf(org.springframework.security.authentication.BadCredentialsException.class);
         assertThatThrownBy(() -> passwords.authenticate(email, secondAppCode, "Savannah-Password-A-123", "192.0.2.12"))
@@ -183,7 +190,8 @@ public class ApplicationRegistrationSteps {
     }
 
     private void registerClient(String code, String id) {
-        Application application = applications.saveAndFlush(new Application(code, code + " application"));
+        Application application = applications.saveAndFlush(new Application(code, code + " application",
+                com.savannah.identity.bdd.support.BddFixtures.appUrl(code, "login"), com.savannah.identity.bdd.support.BddFixtures.appUrl(code, "activate"), com.savannah.identity.bdd.support.BddFixtures.appUrl(code, "reset-password")));
         clients.saveAndFlush(new ApplicationOauthClient(application.getId(), id, "CONFIDENTIAL_BFF", "openid,email"));
     }
 

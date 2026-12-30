@@ -1,8 +1,9 @@
 package com.savannah.identity.service;
 
-import com.savannah.identity.domain.IdempotencyRecord;
-import com.savannah.identity.domain.IdempotencyStatus;
+import com.savannah.identity.entity.IdempotencyRecord;
+import com.savannah.identity.entity.IdempotencyStatus;
 import com.savannah.identity.repository.IdempotencyRecordRepository;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -19,14 +20,30 @@ public class IdempotencyCoordinator {
 
     private final IdempotencyRecordRepository records;
     private final Duration leaseDuration;
+    private final Clock clock;
 
     public IdempotencyCoordinator(
             IdempotencyRecordRepository records,
+            Clock clock,
             @Value("${identity.idempotency.lease:PT2M}") Duration leaseDuration) {
         this.records = records;
+        this.clock = clock;
         this.leaseDuration = leaseDuration;
     }
 
+    /**
+     * Atomically claims an idempotency scope, returns a replay, or rejects conflicting work.
+     * Expired leases can be renewed only when the request fingerprint matches.
+     *
+     * @param applicationId owning application
+     * @param oauthClientId authenticated client identifier
+     * @param operation stable operation name
+     * @param key caller-provided idempotency key
+     * @param requestHash keyed request fingerprint
+     * @return acquired, replay, or in-progress decision for the caller
+     * @throws IdempotencyConflictException when the key is reused with another request or active work
+     * @throws IdempotencyAcquireRaceException when a concurrent first insert wins the unique-key race
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Decision begin(
             UUID applicationId,
@@ -34,7 +51,7 @@ public class IdempotencyCoordinator {
             String operation,
             String key,
             byte[] requestHash) {
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
         Optional<IdempotencyRecord> found =
                 records.findForUpdate(applicationId, oauthClientId, operation, key);
 
@@ -77,22 +94,29 @@ public class IdempotencyCoordinator {
                 return true;
             }
         }
-        assert failure != null;
         String detail = failure.getMostSpecificCause().getMessage();
         return detail != null && detail.toUpperCase(java.util.Locale.ROOT).contains("UK_IDEMPOTENCY_SCOPE");
     }
 
+    /**
+     * Stores the completed HTTP response for future same-fingerprint replays.
+     *
+     * @param recordId acquired idempotency row
+     * @param responseStatus original HTTP response status
+     * @param responseBody original serialized response body
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void complete(UUID recordId, int responseStatus, String responseBody) {
         IdempotencyRecord record = records.findById(recordId).orElseThrow();
-        record.complete(responseStatus, responseBody, Instant.now());
+        record.complete(responseStatus, responseBody, Instant.now(clock));
         records.save(record);
     }
 
+    /** Marks an acquired idempotency operation as failed while retaining its retryable lease state. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void fail(UUID recordId) {
         records.findById(recordId).ifPresent(record -> {
-            record.fail(Instant.now());
+            record.fail(Instant.now(clock));
             records.save(record);
         });
     }

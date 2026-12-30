@@ -1,6 +1,6 @@
 package com.savannah.identity.config;
-import com.savannah.identity.domain.IdentityUser;
 import com.savannah.identity.repository.IdentityUserRepository;
+import com.savannah.identity.security.AuthenticatedIdentityResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Locale;
@@ -11,13 +11,16 @@ import org.springframework.web.servlet.LocaleResolver;
 @Component("localeResolver")
 public class IdentityLocaleResolver implements LocaleResolver {
     private final IdentityUserRepository users;
-    public IdentityLocaleResolver(IdentityUserRepository users) { this.users=users; }
+    public IdentityLocaleResolver(IdentityUserRepository users) { this.users=users;
+    }
     @Override public Locale resolveLocale(HttpServletRequest request) {
         Authentication auth=SecurityContextHolder.getContext().getAuthentication();
         if(auth!=null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
-            IdentityUser user=users.findByEmailIgnoreCase(auth.getName()).orElse(null);
-            if(user!=null && user.getPreferredLanguage()!=null && !user.getPreferredLanguage().isBlank())
-                return Locale.forLanguageTag(user.getPreferredLanguage());
+            java.util.UUID userId = AuthenticatedIdentityResolver.userId(auth);
+            if (userId != null) {
+                String preferredLanguage = users.findPreferredLanguageById(userId).orElse(null);
+                if(preferredLanguage!=null && !preferredLanguage.isBlank()) return Locale.forLanguageTag(preferredLanguage);
+            }
         }
         String header=request.getHeader("Accept-Language");
         if(header!=null) for(String item:header.split(",")) {
