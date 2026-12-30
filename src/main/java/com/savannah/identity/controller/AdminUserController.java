@@ -1,4 +1,5 @@
 package com.savannah.identity.controller;
+import lombok.RequiredArgsConstructor;
 import com.savannah.identity.dto.*;
 import com.savannah.identity.entity.IdentityServiceRole;
 import com.savannah.identity.entity.IdentityUser;
@@ -12,17 +13,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 @RestController @RequestMapping("/api/v1/admin")
+@RequiredArgsConstructor
 public class AdminUserController {
     private final UserService users;
      private final RoleService roles;
     private final ApiResponseFactory responses;
     private final UserAuditHistoryService history;
-    public AdminUserController(UserService users,RoleService roles,ApiResponseFactory responses,UserAuditHistoryService history) {
-        this.users=users;
-         this.roles=roles;
-         this.responses=responses;
-        this.history=history;
-    }
+    
     @GetMapping("/users") public ApiResponse<List<UserView>> listUsers() {
         return responses.create("success.users.listed",users.listUsers().stream().map(this::view).toList());
     }

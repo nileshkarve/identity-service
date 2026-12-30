@@ -1,7 +1,7 @@
 databaseChangeLog:
   - changeSet:
       id: 020-app-auth-session
-      author: Nilesh
+      author: identity-platform
       changes:
         - addUniqueConstraint:
             tableName: APPLICATION_ACCOUNT
@@ -10,6 +10,12 @@ databaseChangeLog:
         - createTable:
             tableName: APP_AUTH_SESSION
             columns:
+              - column:
+                  name: VERSION
+                  type: ${LONG}
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
               - column:
                   name: ID
                   type: ${UUID}

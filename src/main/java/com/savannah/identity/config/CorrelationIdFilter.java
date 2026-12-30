@@ -1,4 +1,5 @@
 package com.savannah.identity.config;
+import com.savannah.identity.constant.IdentityConstants;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,11 +13,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 @Component @Order(Ordered.HIGHEST_PRECEDENCE+20)
 public class CorrelationIdFilter extends OncePerRequestFilter {
-    public static final String HEADER="X-Correlation-ID";
+    public static final String HEADER=IdentityConstants.HEADER_CORRELATION_ID;
     @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain) throws ServletException,IOException {
         String supplied=request.getHeader(HEADER);
         String id=supplied!=null && supplied.matches("[A-Za-z0-9._-]{1,80}")?supplied:UUID.randomUUID().toString();
-        MDC.put("correlationId",id);
+        MDC.put(IdentityConstants.MDC_CORRELATION_ID,id);
         response.setHeader(HEADER,id);
         try { chain.doFilter(request,response);
         }

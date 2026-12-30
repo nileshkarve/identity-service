@@ -1,4 +1,5 @@
 package com.savannah.identity.security;
+import com.savannah.identity.config.IdentityProperties;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.core.OAuth2Error;
@@ -17,11 +18,11 @@ public class GoogleIdTokenDecoder {
 
     public GoogleIdTokenDecoder(
             @Value("${spring.security.oauth2.client.provider.google.jwk-set-uri:https://www.googleapis.com/oauth2/v3/certs}") String jwkSetUri,
-            @Value("${identity.oidc.google.expected-issuer:https://accounts.google.com}") String issuer,
+            IdentityProperties properties,
             @Value("${spring.security.oauth2.client.registration.google.client-id:}") String clientId) {
         this.clientId = clientId;
         NimbusJwtDecoder jwtDecoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
-        OAuth2TokenValidator<Jwt> issuerAndTime = JwtValidators.createDefaultWithIssuer(issuer);
+        OAuth2TokenValidator<Jwt> issuerAndTime = JwtValidators.createDefaultWithIssuer(properties.oidc().google().expectedIssuer());
         jwtDecoder.setJwtValidator(token -> {
             OAuth2TokenValidatorResult basic = issuerAndTime.validate(token);
             if (basic.hasErrors()) return basic;

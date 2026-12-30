@@ -1,4 +1,5 @@
 package com.savannah.identity.entity;
+import lombok.ToString;
 import jakarta.persistence.Column;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.GeneratedValue;
@@ -19,9 +20,11 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @EntityListeners(AuditingEntityListener.class)
 @Getter
 @NoArgsConstructor(access=AccessLevel.PROTECTED)
+@ToString(onlyExplicitlyIncluded = true)
 public abstract class BaseEntity {
     @Id @GeneratedValue @UuidGenerator(style=UuidGenerator.Style.VERSION_7)
     @JdbcTypeCode(SqlTypes.BINARY) @Column(name="ID",nullable=false)
+    @ToString.Include
     private UUID id;
     @CreatedDate @Column(name="CREATED_AT",nullable=false)
     private Instant createdAt;

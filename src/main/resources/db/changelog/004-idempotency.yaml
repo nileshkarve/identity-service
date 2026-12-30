@@ -7,6 +7,12 @@ databaseChangeLog:
             tableName: IDEMPOTENCY_RECORD
             columns:
               - column:
+                  name: VERSION
+                  type: ${LONG}
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
                   name: ID
                   type: ${UUID}
                   constraints:

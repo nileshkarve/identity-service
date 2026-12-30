@@ -1,4 +1,5 @@
 package com.savannah.identity.bdd.support;
+import com.savannah.identity.constant.IdentityConstants;
 
 import com.google.auth.oauth2.AccessToken;
 import com.google.auth.oauth2.GoogleCredentials;
@@ -84,7 +85,7 @@ public class BddFixtures {
                 .orElseGet(() -> applications.saveAndFlush(new Application(code, code + " BDD application", appUrl(code, "login"), appUrl(code, "activate"), appUrl(code, "reset-password"))));
         IdentityUser user = users.saveAndFlush(new IdentityUser(email, "BDD Fixture User", null));
         ApplicationAccount account = accounts.saveAndFlush(
-                new ApplicationAccount(user.getId(), application.getId(), ApplicationAccountStatus.ACTIVE));
+                new ApplicationAccount(user.getId(), application.getId(), ApplicationAccountStatus.ACTIVE, Instant.now()));
         authMethods.saveAndFlush(new ApplicationAccountAuthMethod(account.getId(), "PASSWORD", EntityStatus.ACTIVE));
         credentials.saveAndFlush(new ApplicationPasswordCredential(account.getId(),
                 passwordEncoder.encode(rawPassword), Instant.now()));
@@ -94,13 +95,13 @@ public class BddFixtures {
     public static String appUrl(String code, String path) { return "https://" + code.toLowerCase(java.util.Locale.ROOT).replace('_', '-') + ".savannah.test/" + path; }
 
     public PasswordAccount createActiveConsolePasswordAccount(String prefix) {
-        Application console = applications.findByCode(com.savannah.identity.IdentityConstants.IDENTITY_CONSOLE)
+        Application console = applications.findByCode(IdentityConstants.IDENTITY_CONSOLE)
                 .orElseThrow(() -> new IllegalStateException("The identity console application was not bootstrapped"));
         String email = uniqueEmail(prefix);
         String rawPassword = "Console-Fixture-Password-2026!";
         IdentityUser user = users.saveAndFlush(new IdentityUser(email, "BDD Console User", null));
         ApplicationAccount account = accounts.saveAndFlush(
-                new ApplicationAccount(user.getId(), console.getId(), ApplicationAccountStatus.ACTIVE));
+                new ApplicationAccount(user.getId(), console.getId(), ApplicationAccountStatus.ACTIVE, Instant.now()));
         authMethods.saveAndFlush(new ApplicationAccountAuthMethod(account.getId(), "PASSWORD", EntityStatus.ACTIVE));
         credentials.saveAndFlush(new ApplicationPasswordCredential(account.getId(),
                 passwordEncoder.encode(rawPassword), Instant.now()));

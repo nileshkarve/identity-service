@@ -1,4 +1,8 @@
 package com.savannah.identity.controller;
+import lombok.RequiredArgsConstructor;
+import java.util.UUID;
+import org.slf4j.LoggerFactory;
+
 
 import com.savannah.identity.dto.*;
 
@@ -13,15 +17,13 @@ import org.springframework.web.bind.annotation.*;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 
 @RestController
+@RequiredArgsConstructor
 public class PasswordController {
 
     private final ApplicationPasswordService passwords;
     private final AuthenticatedIdentityResolver identities;
 
-    public PasswordController(ApplicationPasswordService passwords, AuthenticatedIdentityResolver identities) {
-        this.passwords = passwords;
-        this.identities = identities;
-    }
+    
 
     @PostMapping("/api/v1/public/password-resets")
     @SecurityRequirements
@@ -29,7 +31,7 @@ public class PasswordController {
         try {
             passwords.requestReset(request.email(), request.applicationCode());
         } catch (MailException failure) {
-            org.slf4j.LoggerFactory.getLogger(getClass()).warn("Password reset email could not be sent", failure);
+            LoggerFactory.getLogger(getClass()).warn("Password reset email could not be sent", failure);
             // Keep the public response indistinguishable.
         }
         return ResponseEntity.accepted().build();
@@ -45,7 +47,7 @@ public class PasswordController {
 
     @PutMapping("/api/v1/application-accounts/{accountId}/password")
     public ResponseEntity<Void> changePassword(
-            @PathVariable java.util.UUID accountId,
+            @PathVariable UUID accountId,
             @Valid @RequestBody ChangePasswordRequest request,
             Authentication authentication) {
         passwords.changePassword(identities.resolve(authentication).email(), accountId,

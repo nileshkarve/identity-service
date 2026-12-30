@@ -1,4 +1,7 @@
 package com.savannah.identity.config;
+import lombok.RequiredArgsConstructor;
+import java.util.UUID;
+
 import com.savannah.identity.repository.IdentityUserRepository;
 import com.savannah.identity.security.AuthenticatedIdentityResolver;
 import jakarta.servlet.http.HttpServletRequest;
@@ -9,14 +12,14 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.LocaleResolver;
 @Component("localeResolver")
+@RequiredArgsConstructor
 public class IdentityLocaleResolver implements LocaleResolver {
     private final IdentityUserRepository users;
-    public IdentityLocaleResolver(IdentityUserRepository users) { this.users=users;
-    }
+    
     @Override public Locale resolveLocale(HttpServletRequest request) {
         Authentication auth=SecurityContextHolder.getContext().getAuthentication();
         if(auth!=null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
-            java.util.UUID userId = AuthenticatedIdentityResolver.userId(auth);
+            UUID userId = AuthenticatedIdentityResolver.userId(auth);
             if (userId != null) {
                 String preferredLanguage = users.findPreferredLanguageById(userId).orElse(null);
                 if(preferredLanguage!=null && !preferredLanguage.isBlank()) return Locale.forLanguageTag(preferredLanguage);

@@ -7,6 +7,12 @@ databaseChangeLog:
             tableName: IDENTITY_USER
             columns:
               - column:
+                  name: VERSION
+                  type: ${LONG}
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
                   name: ID
                   type: ${UUID}
                   constraints:
@@ -155,6 +161,12 @@ databaseChangeLog:
             tableName: APPLICATION
             columns:
               - column:
+                  name: VERSION
+                  type: ${LONG}
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
                   name: ID
                   type: ${UUID}
                   constraints:
@@ -219,6 +231,12 @@ databaseChangeLog:
         - createTable:
             tableName: APPLICATION_ACCOUNT
             columns:
+              - column:
+                  name: VERSION
+                  type: ${LONG}
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
               - column:
                   name: ID
                   type: ${UUID}
@@ -307,6 +325,12 @@ databaseChangeLog:
             tableName: APP_ACCOUNT_AUTH_METHOD
             columns:
               - column:
+                  name: VERSION
+                  type: ${LONG}
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
                   name: ID
                   type: ${UUID}
                   constraints:
@@ -356,6 +380,12 @@ databaseChangeLog:
         - createTable:
             tableName: APP_PASSWORD_CREDENTIAL
             columns:
+              - column:
+                  name: VERSION
+                  type: ${LONG}
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
               - column:
                   name: ID
                   type: ${UUID}
@@ -411,6 +441,12 @@ databaseChangeLog:
         - createTable:
             tableName: EXTERNAL_IDENTITY
             columns:
+              - column:
+                  name: VERSION
+                  type: ${LONG}
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
               - column:
                   name: ID
                   type: ${UUID}
@@ -491,6 +527,12 @@ databaseChangeLog:
         - createTable:
             tableName: APPLICATION_OAUTH_CLIENT
             columns:
+              - column:
+                  name: VERSION
+                  type: ${LONG}
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
               - column:
                   name: ID
                   type: ${UUID}

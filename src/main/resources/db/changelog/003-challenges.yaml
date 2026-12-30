@@ -7,6 +7,12 @@ databaseChangeLog:
             tableName: IDENTITY_CHALLENGE
             columns:
               - column:
+                  name: VERSION
+                  type: ${LONG}
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
                   name: ID
                   type: ${UUID}
                   constraints:
@@ -88,7 +94,7 @@ databaseChangeLog:
             constraintName: FK_IDENTITY_CHALLENGE_ACCOUNT
         - createIndex:
             tableName: IDENTITY_CHALLENGE
-            indexName: IDX_CHALLENGE_USER_PURPOSE_STATUS
+            indexName: IDX_CHALLENGE_USR_PRPS_STS
             columns:
               - column:
                   name: IDENTITY_USER_ID
@@ -110,13 +116,6 @@ databaseChangeLog:
                   name: PURPOSE
               - column:
                   name: CREATED_AT
-        - createIndex:
-            tableName: IDENTITY_CHALLENGE
-            indexName: IDX_CHALLENGE_ACCOUNT
-            columns:
-              - column:
-                  name: APPLICATION_ACCOUNT_ID
-
   - changeSet:
       id: 031-identity-challenge-audit
       author: identity-platform

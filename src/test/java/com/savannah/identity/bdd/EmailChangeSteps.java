@@ -45,7 +45,7 @@ public class EmailChangeSteps {
         IdentityUser user = users.saveAndFlush(new IdentityUser(currentEmail, "Email Change User", null));
         Application console = applications.findByCode("IDENTITY_CONSOLE").orElseThrow();
         ApplicationAccount account = accounts.saveAndFlush(new ApplicationAccount(
-                user.getId(), console.getId(), ApplicationAccountStatus.ACTIVE));
+                user.getId(), console.getId(), ApplicationAccountStatus.ACTIVE, Instant.now()));
         authMethods.saveAndFlush(new ApplicationAccountAuthMethod(account.getId(), "PASSWORD", EntityStatus.ACTIVE));
         credentials.saveAndFlush(new ApplicationPasswordCredential(account.getId(),
                 passwordEncoder.encode(password), Instant.now()));

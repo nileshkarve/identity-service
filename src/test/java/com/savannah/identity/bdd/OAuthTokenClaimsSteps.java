@@ -1,4 +1,5 @@
 package com.savannah.identity.bdd;
+import com.savannah.identity.util.CryptoUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -6,8 +7,6 @@ import com.nimbusds.jwt.SignedJWT;
 import com.savannah.identity.entity.Application;
 import com.savannah.identity.entity.ApplicationAccount;
 import com.savannah.identity.entity.ApplicationAccountAuthMethod;
-import com.savannah.identity.entity.ApplicationAccountStatus;
-import com.savannah.identity.entity.ApplicationPasswordCredential;
 import com.savannah.identity.bdd.support.BddFixtures;
 import com.savannah.identity.entity.EntityStatus;
 import com.savannah.identity.entity.IdentityRole;
@@ -34,8 +33,6 @@ import io.cucumber.java.en.When;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -405,7 +402,7 @@ public class OAuthTokenClaimsSteps {
 
     private String pkceChallenge() {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(VERIFIER.getBytes(StandardCharsets.US_ASCII));
+            byte[] digest = CryptoUtils.sha256(VERIFIER.getBytes(StandardCharsets.US_ASCII));
             return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
         } catch (Exception ex) {
             throw new IllegalStateException("Could not create PKCE challenge", ex);

@@ -1,4 +1,7 @@
 package com.savannah.identity.controller;
+import lombok.RequiredArgsConstructor;
+import java.util.List;
+
 import com.savannah.identity.dto.*;
 import com.savannah.identity.entity.Application;
 import com.savannah.identity.entity.ApplicationOauthClient;
@@ -9,14 +12,13 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 @RestController @RequestMapping("/api/v1/applications")
 @Tag(name = "Applications", description = "Manage registered applications and their browser endpoints")
+@RequiredArgsConstructor
 public class ApplicationController {
     private final ApplicationService applications;
     private final ApiResponseFactory responses;
-    public ApplicationController(ApplicationService applications,ApiResponseFactory responses) { this.applications=applications;
-     this.responses=responses;
-    }
+    
     @GetMapping @Operation(summary = "List applications", description = "Lists applications with their login, activation, and password-reset URLs.")
-    public ApiResponse<java.util.List<ApplicationView>> list() { return responses.create("success.application.listed",applications.list().stream().map(this::view).toList());
+    public ApiResponse<List<ApplicationView>> list() { return responses.create("success.application.listed",applications.list().stream().map(this::view).toList());
     }
     @PostMapping @Operation(summary = "Register an application", description = "Registers an application and its absolute HTTP(S) login, activation, and password-reset URLs.")
     public ApiResponse<ApplicationView> create(@Valid @RequestBody CreateApplicationRequest request) { return responses.create("success.application.created",view(applications.create(request.code(),request.name(),request.loginUrl(),request.activationUrl(),request.passwordResetUrl())));
@@ -26,7 +28,7 @@ public class ApplicationController {
         return responses.create("success.application.updated",view(applications.update(code,request.name(),request.status(),request.googleOidcEnabled(),request.loginUrl(),request.activationUrl(),request.passwordResetUrl())));
     }
     @GetMapping("/{code}/oauth-clients") @Operation(summary = "List OAuth clients", description = "Lists OAuth clients registered for the application.")
-    public ApiResponse<java.util.List<ClientView>> clients(@PathVariable String code) {
+    public ApiResponse<List<ClientView>> clients(@PathVariable String code) {
         return responses.create("success.application.listed",applications.listClients(code).stream().map(this::clientView).toList());
     }
     @PostMapping("/{code}/oauth-clients") @Operation(summary = "Register an OAuth client", description = "Registers a public or confidential OAuth client for the application.")

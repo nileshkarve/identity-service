@@ -1,4 +1,6 @@
 package com.savannah.identity.controller;
+import lombok.RequiredArgsConstructor;
+import com.savannah.identity.constant.IdentityConstants;
 
 import com.savannah.identity.dto.*;
 
@@ -19,18 +21,14 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.media.Content;
 
 @RestController
+@RequiredArgsConstructor
 public class InternalRegistrationController {
     private final ApplicationAccountRegistrationService registrations;
     private final AuthenticatedIdentityResolver identities;
 
-    public InternalRegistrationController(ApplicationAccountRegistrationService registrations,
-            AuthenticatedIdentityResolver identities) {
-        this.registrations = registrations;
-        this.identities = identities;
-    }
+    
 
     @PostMapping(path = "/internal/v1/application-accounts", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -45,7 +43,7 @@ public class InternalRegistrationController {
     })
     @SecurityRequirement(name = "BffClientOAuth")
     public ResponseEntity<String> register(@Valid @RequestBody RegistrationRequest request,
-            @RequestHeader("Idempotency-Key") String key, Authentication authentication) {
+            @RequestHeader(IdentityConstants.HEADER_IDEMPOTENCY_KEY) String key, Authentication authentication) {
         var result = registrations.register(identities.authenticatedClientId(authentication), key, request);
         return ResponseEntity.status(result.status()).contentType(MediaType.APPLICATION_JSON).body(result.body());
     }

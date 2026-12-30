@@ -19,7 +19,7 @@ public class PasswordCredentialSteps {
     @Given("an active application account with no failed password attempts")
     public void activeAccount() {
         account = new ApplicationAccount(UUID.randomUUID(), UUID.randomUUID(),
-                ApplicationAccountStatus.ACTIVE);
+                ApplicationAccountStatus.ACTIVE, Instant.now());
         now = Instant.now();
     }
 

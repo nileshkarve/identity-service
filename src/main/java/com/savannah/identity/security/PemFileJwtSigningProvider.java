@@ -1,18 +1,13 @@
 package com.savannah.identity.security;
+import com.savannah.identity.config.IdentityProperties;
+import com.savannah.identity.util.CryptoUtils;
+import com.savannah.identity.util.RsaKeyUtils;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.KeyFactory;
-import java.security.MessageDigest;
-import java.security.Signature;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
-import java.security.spec.MGF1ParameterSpec;
-import java.security.spec.PKCS8EncodedKeySpec;
-import java.security.spec.PSSParameterSpec;
-import java.security.spec.X509EncodedKeySpec;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import org.springframework.context.annotation.Profile;
@@ -27,55 +22,68 @@ public class PemFileJwtSigningProvider implements JwtSigningProvider {
     private final String kid;
     private final List<JwtVerificationKey> verificationKeys;
 
-    public PemFileJwtSigningProvider(Environment env) {
+    public PemFileJwtSigningProvider(IdentityProperties properties) {
+        KeyMaterial material = load(properties);
+        this.privateKey = material.privateKey();
+        this.publicKey = material.publicKey();
+        this.kid = material.kid();
+        this.verificationKeys = material.verificationKeys();
+    }
+
+    private static KeyMaterial load(IdentityProperties properties) {
         try {
-            String privatePath = env.getProperty("identity.jwt.local.private-key-path");
-            String publicPath = env.getProperty("identity.jwt.local.public-key-path");
+            String privatePath = properties.jwt().local().privateKeyPath();
+            String publicPath = properties.jwt().local().publicKeyPath();
             if (privatePath == null || publicPath == null) {
                 throw new IllegalStateException("JWT PEM key paths must be configured");
             }
-            KeyFactory factory = KeyFactory.getInstance("RSA");
-            this.privateKey = (RSAPrivateKey) factory.generatePrivate(
-                    new PKCS8EncodedKeySpec(readPem(Path.of(privatePath), "PRIVATE KEY")));
-            this.publicKey = readPublicKey(factory, Path.of(publicPath));
-            if (publicKey.getModulus().bitLength() < 3072
-                    || !publicKey.getModulus().equals(privateKey.getModulus())) {
-                throw new IllegalStateException("JWT RSA key must be at least 3072 bits and the PEM pair must match");
-            }
-            this.kid = keyId(publicKey);
-            List<JwtVerificationKey> keys = new ArrayList<>();
-            keys.add(new JwtVerificationKey(kid, publicKey));
-            String previousPaths = env.getProperty("identity.jwt.local.previous-public-key-paths", "");
-            for (String previousPath : previousPaths.split(",")) {
-                if (!previousPath.isBlank()) {
-                    RSAPublicKey previousKey = readPublicKey(factory, Path.of(previousPath.trim()));
-                    if (previousKey.getModulus().bitLength() < 3072) {
-                        throw new IllegalStateException("Previous JWT RSA key must be at least 3072 bits");
-                    }
-                    keys.add(new JwtVerificationKey(keyId(previousKey), previousKey));
-                }
-            }
-            ensureUniqueKeyIds(keys);
-            this.verificationKeys = List.copyOf(keys);
+            RSAPrivateKey privateKey = RsaKeyUtils.parsePrivateKeyFromPem(Files.readString(Path.of(privatePath)));
+            RSAPublicKey publicKey = readPublicKey(Path.of(publicPath));
+            validatePair(publicKey, privateKey);
+            String kid = keyId(publicKey);
+            List<JwtVerificationKey> keys = verificationKeys(publicKey, kid,
+                    properties.jwt().local().previousPublicKeyPaths());
+            return new KeyMaterial(privateKey, publicKey, kid, keys);
         } catch (Exception ex) {
             throw new IllegalStateException("Could not load or validate configured RSA PEM keys", ex);
         }
     }
 
-    private static RSAPublicKey readPublicKey(KeyFactory factory, Path file) throws Exception {
-        return (RSAPublicKey) factory.generatePublic(
-                new X509EncodedKeySpec(readPem(file, "PUBLIC KEY")));
+    private static List<JwtVerificationKey> verificationKeys(RSAPublicKey publicKey, String kid, String previousPaths)
+            throws Exception {
+        List<JwtVerificationKey> keys = new ArrayList<>();
+        keys.add(new JwtVerificationKey(kid, publicKey));
+        addPreviousKeys(keys, previousPaths);
+        ensureUniqueKeyIds(keys);
+        return List.copyOf(keys);
     }
 
-    private static byte[] readPem(Path file, String type) throws Exception {
-        String pem = Files.readString(file);
-        return Base64.getMimeDecoder().decode(pem
-                .replace("-----BEGIN " + type + "-----", "")
-                .replace("-----END " + type + "-----", ""));
+    private static void validatePair(RSAPublicKey publicKey, RSAPrivateKey privateKey) {
+        if (publicKey.getModulus().bitLength() < 3072
+                || !publicKey.getModulus().equals(privateKey.getModulus()))
+            throw new IllegalStateException("JWT RSA key must be at least 3072 bits and the PEM pair must match");
     }
+
+    private static void addPreviousKeys(List<JwtVerificationKey> keys, String paths) throws Exception {
+        for (String previousPath : paths.split(",")) {
+            if (previousPath.isBlank()) continue;
+            RSAPublicKey previousKey = readPublicKey(Path.of(previousPath.trim()));
+            if (previousKey.getModulus().bitLength() < 3072)
+                throw new IllegalStateException("Previous JWT RSA key must be at least 3072 bits");
+            keys.add(new JwtVerificationKey(keyId(previousKey), previousKey));
+        }
+    }
+
+    private record KeyMaterial(RSAPrivateKey privateKey, RSAPublicKey publicKey, String kid,
+            List<JwtVerificationKey> verificationKeys) { }
+
+    private static RSAPublicKey readPublicKey(Path file) throws Exception {
+        return RsaKeyUtils.parsePublicKeyFromPem(Files.readString(file));
+    }
+
 
     private static String keyId(RSAPublicKey key) throws Exception {
-        return HexFormat.of().formatHex(MessageDigest.getInstance(com.savannah.identity.IdentityConstants.SHA_256).digest(key.getEncoded()), 0, 12);
+        return HexFormat.of().formatHex(CryptoUtils.sha256(key.getEncoded()), 0, 12);
     }
 
     private static void ensureUniqueKeyIds(List<JwtVerificationKey> keys) {
@@ -92,14 +100,6 @@ public class PemFileJwtSigningProvider implements JwtSigningProvider {
 
     @Override
     public byte[] sign(byte[] signingInput) {
-        try {
-            Signature signature = Signature.getInstance("RSASSA-PSS");
-            signature.setParameter(new PSSParameterSpec(com.savannah.identity.IdentityConstants.SHA_256, "MGF1", MGF1ParameterSpec.SHA256, 32, 1));
-            signature.initSign(privateKey);
-            signature.update(signingInput);
-            return signature.sign();
-        } catch (Exception ex) {
-            throw new IllegalStateException("PS256 signing failed", ex);
-        }
+        return RsaKeyUtils.signPs256(privateKey, signingInput);
     }
 }

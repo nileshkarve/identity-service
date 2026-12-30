@@ -1,4 +1,5 @@
 package com.savannah.identity.security;
+import lombok.RequiredArgsConstructor;
 
 import com.savannah.identity.repository.ApplicationRepository;
 import jakarta.servlet.http.HttpServletRequest;
@@ -9,14 +10,12 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class GoogleOidcFailureHandler implements AuthenticationFailureHandler {
     private final ApplicationRepository applications;
     private final ApplicationContinuation continuation;
 
-    public GoogleOidcFailureHandler(ApplicationRepository applications, ApplicationContinuation continuation) {
-        this.applications = applications;
-        this.continuation = continuation;
-    }
+    
 
     @Override
     public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,

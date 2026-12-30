@@ -1,4 +1,8 @@
 package com.savannah.identity.entity;
+import jakarta.persistence.Version;
+import lombok.ToString;
+import java.time.Duration;
+
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,7 +19,12 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "APP_AUTH_SESSION")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@ToString(onlyExplicitlyIncluded = true)
 public class ApplicationAuthenticationSession extends BaseEntity {
+    @Version
+    @Column(name = "VERSION", nullable = false)
+    private long version;
+
     @JdbcTypeCode(SqlTypes.BINARY)
     @Column(name = "APPLICATION_ACCOUNT_ID", nullable = false)
     private UUID applicationAccountId;
@@ -48,7 +57,7 @@ public class ApplicationAuthenticationSession extends BaseEntity {
     public boolean isUsableAt(Instant now) { return revokedAt == null && expiresAt.isAfter(now);
     }
     public void touch(Instant now) {
-        if (lastUsedAt == null || lastUsedAt.isBefore(now.minus(java.time.Duration.ofMinutes(5)))) {
+        if (lastUsedAt == null || lastUsedAt.isBefore(now.minus(Duration.ofMinutes(5)))) {
             lastUsedAt = now;
         }
     }

@@ -1,4 +1,5 @@
 package com.savannah.identity.bdd;
+import com.savannah.identity.service.impl.DefaultApplicationUrlValidator;
 
 import com.savannah.identity.entity.*;
 import com.savannah.identity.repository.*;
@@ -51,7 +52,7 @@ public class TrackAEdgeSteps {
         clients.saveAndFlush(new ApplicationOauthClient(app.getId(), clientId, "CONFIDENTIAL_BFF", "openid,email"));
         var caller = users.saveAndFlush(new IdentityUser(clientId, "BFF", null));
         var console = apps.findByCode("IDENTITY_CONSOLE").orElseThrow();
-        var ca = accounts.saveAndFlush(new ApplicationAccount(caller.getId(), console.getId(), ApplicationAccountStatus.ACTIVE));
+        var ca = accounts.saveAndFlush(new ApplicationAccount(caller.getId(), console.getId(), ApplicationAccountStatus.ACTIVE, Instant.now()));
         methods.saveAndFlush(new ApplicationAccountAuthMethod(ca.getId(), "PASSWORD", EntityStatus.ACTIVE));
         credentials.saveAndFlush(new ApplicationPasswordCredential(ca.getId(), encoder.encode("BFF-Caller-Password-123"), Instant.now()));
         email = "edge-" + suffix + "@identity.test";
@@ -108,7 +109,7 @@ public class TrackAEdgeSteps {
     @Given("the target application has a selected {string} account")
     public void selectedAccount(String status) {
         user = users.saveAndFlush(new IdentityUser(email, "Edge User", null));
-        account = accounts.saveAndFlush(new ApplicationAccount(user.getId(), app.getId(), ApplicationAccountStatus.valueOf(status)));
+        account = accounts.saveAndFlush(new ApplicationAccount(user.getId(), app.getId(), ApplicationAccountStatus.valueOf(status), Instant.now()));
     }
     @Given("the target global identity is {string}")
     public void globalStatus(String status) {

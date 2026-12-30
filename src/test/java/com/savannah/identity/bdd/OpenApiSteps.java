@@ -16,8 +16,9 @@ public class OpenApiSteps {
     @When("I request the OpenAPI document")
     public void requestOpenApi() {
         var response = client.get().uri("/v3/api-docs").accept(MediaType.APPLICATION_JSON).exchange();
-        status = response.returnResult(String.class).getStatus().value();
-        document = response.returnResult(String.class).getResponseBody();
+        var result = response.returnResult(String.class);
+        status = result.getStatus().value();
+        document = result.getResponseBody();
     }
 
     @Then("the OpenAPI response contains the BDD issuer and OAuth security schemes")

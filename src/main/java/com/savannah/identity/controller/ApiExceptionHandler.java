@@ -1,4 +1,8 @@
 package com.savannah.identity.controller;
+import lombok.RequiredArgsConstructor;
+import com.savannah.identity.service.ApplicationLinkException;
+import com.savannah.identity.service.RegistrationCooldownException;
+
 
 import com.savannah.identity.service.IdempotencyConflictException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,18 +24,17 @@ import java.time.Instant;
 import java.util.Locale;
 
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class ApiExceptionHandler {
     private final MessageSource messages;
     private final Clock clock;
-    public ApiExceptionHandler(MessageSource messages,Clock clock) { this.messages=messages;
-     this.clock=clock;
-    }
-    @ExceptionHandler(com.savannah.identity.service.ApplicationLinkException.class)
+    
+    @ExceptionHandler(ApplicationLinkException.class)
     ResponseEntity<ProblemDetail> invalidLink(Exception ex, HttpServletRequest request) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "application_link_invalid", "Application link is not configured", request);
     }
-    @ExceptionHandler(com.savannah.identity.service.RegistrationCooldownException.class)
-    ResponseEntity<ProblemDetail> cooldown(com.savannah.identity.service.RegistrationCooldownException ex, HttpServletRequest request) {
+    @ExceptionHandler(RegistrationCooldownException.class)
+    ResponseEntity<ProblemDetail> cooldown(RegistrationCooldownException ex, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header("Retry-After", Long.toString(ex.getRetryAfter()))
                 .body(problem(HttpStatus.TOO_MANY_REQUESTS, "registration_cooldown", ex.getMessage(), request).getBody());

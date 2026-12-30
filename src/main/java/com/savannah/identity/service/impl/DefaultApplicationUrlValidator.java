@@ -1,4 +1,6 @@
-package com.savannah.identity.service;
+package com.savannah.identity.service.impl;
+import com.savannah.identity.config.IdentityProperties;
+import com.savannah.identity.service.*;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -7,21 +9,21 @@ import java.util.Locale;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Applies the shared safety rules for application-owned endpoints. */
 @Slf4j
-@Component
 public class DefaultApplicationUrlValidator implements ApplicationUrlValidator {
 
     private static final String URL_ERROR = "Application URLs must be absolute HTTP(S) URLs without whitespace, fragments, or user-info";
     private final boolean requireHttps;
 
-    public DefaultApplicationUrlValidator(
-            @Value("${identity.application-urls.require-https:false}") boolean requireHttps) {
+    public DefaultApplicationUrlValidator(boolean requireHttps) {
         this.requireHttps = requireHttps;
     }
 
     @Override
+    @Transactional(readOnly = true)
     public void validate(String loginUrl, String activationUrl, String passwordResetUrl) {
         log.info("Validating application endpoint URLs");
         validateUrl(loginUrl);
@@ -31,6 +33,7 @@ public class DefaultApplicationUrlValidator implements ApplicationUrlValidator {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public void validateApplicationEmailActivationUrl(String url) {
         log.debug("Checking activation URL shape (present={}, trimmed={}, containsWhitespace={})",
                 url != null, url != null && url.equals(url.trim()),
@@ -52,17 +55,19 @@ public class DefaultApplicationUrlValidator implements ApplicationUrlValidator {
         }
         try {
             URI uri = new URI(value);
-            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
-            log.debug("Checking parsed application URL (scheme={}, hostPresent={}, userInfoPresent={}, fragmentPresent={}, httpsRequired={})",
-                    scheme, uri.getHost() != null, uri.getRawUserInfo() != null, uri.getRawFragment() != null, requireHttps);
-            if ((!scheme.equals("http") && !scheme.equals("https"))
-                    || (requireHttps && !scheme.equals("https"))
-                    || uri.getHost() == null || uri.getHost().isBlank()
-                    || uri.getRawUserInfo() != null || uri.getRawFragment() != null) {
-                throw new ApplicationUrlValidationException(URL_ERROR);
-            }
+            validateParsedUrl(uri);
         } catch (URISyntaxException exception) {
             throw new ApplicationUrlValidationException(URL_ERROR);
         }
+    }
+
+    private void validateParsedUrl(URI uri) {
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        log.debug("Checking parsed application URL (scheme={}, hostPresent={}, userInfoPresent={}, fragmentPresent={}, httpsRequired={})",
+                scheme, uri.getHost() != null, uri.getRawUserInfo() != null, uri.getRawFragment() != null, requireHttps);
+        if ((!scheme.equals("http") && !scheme.equals("https")) || (requireHttps && !scheme.equals("https"))
+                || uri.getHost() == null || uri.getHost().isBlank()
+                || uri.getRawUserInfo() != null || uri.getRawFragment() != null)
+            throw new ApplicationUrlValidationException(URL_ERROR);
     }
 }

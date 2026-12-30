@@ -1,4 +1,8 @@
 package com.savannah.identity.entity;
+import jakarta.persistence.Version;
+import lombok.ToString;
+import java.security.MessageDigest;
+
 
 import com.savannah.identity.entity.BaseEntity;
 import jakarta.persistence.Column;
@@ -18,7 +22,12 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "IDEMPOTENCY_RECORD")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@ToString(onlyExplicitlyIncluded = true)
 public class IdempotencyRecord extends BaseEntity {
+    @Version
+    @Column(name = "VERSION", nullable = false)
+    private long version;
+
 
     @JdbcTypeCode(SqlTypes.BINARY)
     @Column(name = "APPLICATION_ID", nullable = false)
@@ -76,7 +85,7 @@ public class IdempotencyRecord extends BaseEntity {
     }
 
     public boolean hasSameRequest(byte[] candidate) {
-        return java.security.MessageDigest.isEqual(this.requestHash, candidate);
+        return MessageDigest.isEqual(this.requestHash, candidate);
     }
 
     public boolean hasActiveLease(Instant now) {

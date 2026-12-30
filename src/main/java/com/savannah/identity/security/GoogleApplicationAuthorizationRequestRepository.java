@@ -1,4 +1,5 @@
 package com.savannah.identity.security;
+import com.savannah.identity.constant.IdentityConstants;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -30,7 +31,7 @@ public final class GoogleApplicationAuthorizationRequestRepository
             HttpServletResponse response) {
         OAuth2AuthorizationRequest authorizationRequest = delegate.loadAuthorizationRequest(request);
         if (authorizationRequest != null) {
-            Object applicationCode = authorizationRequest.getAdditionalParameters().get("app");
+            Object applicationCode = authorizationRequest.getAdditionalParameters().get(IdentityConstants.CLAIM_APP);
             if (applicationCode instanceof String value && !value.isBlank()) {
                 request.setAttribute(APPLICATION_CODE_ATTRIBUTE, value);
             }

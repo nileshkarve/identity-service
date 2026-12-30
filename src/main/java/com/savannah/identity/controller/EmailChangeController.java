@@ -1,4 +1,5 @@
 package com.savannah.identity.controller;
+import lombok.RequiredArgsConstructor;
 
 import com.savannah.identity.dto.EmailChangeCompleteRequest;
 import com.savannah.identity.dto.EmailChangeRequest;
@@ -16,14 +17,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/users/me/email-change")
+@RequiredArgsConstructor
 public class EmailChangeController {
     private final EmailChangeService emailChanges;
     private final AuthenticatedIdentityResolver identities;
 
-    public EmailChangeController(EmailChangeService emailChanges, AuthenticatedIdentityResolver identities) {
-        this.emailChanges = emailChanges;
-        this.identities = identities;
-    }
+    
 
     @PostMapping("/challenges")
     @ResponseStatus(HttpStatus.ACCEPTED)

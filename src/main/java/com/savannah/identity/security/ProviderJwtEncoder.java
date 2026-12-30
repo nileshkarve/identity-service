@@ -1,4 +1,7 @@
 package com.savannah.identity.security;
+import lombok.RequiredArgsConstructor;
+import com.nimbusds.jose.JOSEObjectType;
+
 
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -16,13 +19,13 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 
+@RequiredArgsConstructor
 public final class ProviderJwtEncoder implements JwtEncoder {
     private final JwtSigningProvider provider;
-    public ProviderJwtEncoder(JwtSigningProvider provider) { this.provider=provider;
-    }
+    
     @Override public Jwt encode(JwtEncoderParameters parameters) {
         try {
-            JWSHeader header=new JWSHeader.Builder(JWSAlgorithm.PS256).keyID(provider.keyId()).type(com.nimbusds.jose.JOSEObjectType.JWT).build();
+            JWSHeader header=new JWSHeader.Builder(JWSAlgorithm.PS256).keyID(provider.keyId()).type(JOSEObjectType.JWT).build();
             JWTClaimsSet.Builder claims=new JWTClaimsSet.Builder();
             parameters.getClaims().getClaims().forEach((key,value)->claims.claim(key, value instanceof Instant instant ? Date.from(instant) : value));
             SignedJWT signed=new SignedJWT(header,claims.build());

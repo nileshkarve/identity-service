@@ -1,4 +1,6 @@
 package com.savannah.identity.controller;
+import lombok.RequiredArgsConstructor;
+import com.savannah.identity.constant.IdentityConstants;
 
 import com.savannah.identity.dto.*;
 
@@ -14,17 +16,13 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/users/me/external-identities")
+@RequiredArgsConstructor
 public class AccountLinkController {
     private final AccountLinkService links;
     private final GoogleIdTokenDecoder googleTokens;
     private final AuthenticatedIdentityResolver identities;
 
-    public AccountLinkController(AccountLinkService links, GoogleIdTokenDecoder googleTokens,
-            AuthenticatedIdentityResolver identities) {
-        this.links=links;
-        this.googleTokens=googleTokens;
-        this.identities=identities;
-    }
+    
 
     @PostMapping("/link-challenges")
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -35,7 +33,7 @@ public class AccountLinkController {
     @PostMapping("/link")
     public ResponseEntity<Void> complete(@Valid @RequestBody CompleteLinkRequest request, Authentication authentication) {
         Jwt token=googleTokens.decode(request.googleIdToken());
-        boolean verified=Boolean.TRUE.equals(token.getClaims().get("email_verified"));
+        boolean verified=Boolean.TRUE.equals(token.getClaims().get(IdentityConstants.CLAIM_EMAIL_VERIFIED));
         boolean completed=links.complete(identities.resolve(authentication).email(),request.challengeToken(),token.getIssuer().toString(),
                 token.getSubject(),token.getClaimAsString("email"),verified);
         return completed ? ResponseEntity.noContent().build() : ResponseEntity.badRequest().build();

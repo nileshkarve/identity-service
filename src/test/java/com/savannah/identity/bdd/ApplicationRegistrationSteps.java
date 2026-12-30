@@ -64,7 +64,7 @@ public class ApplicationRegistrationSteps {
         registerClient(appCode, clientId);
         IdentityUser serviceCaller=users.saveAndFlush(new IdentityUser(clientId,"BFF Service Caller",null));
         Application console=applications.findByCode("IDENTITY_CONSOLE").orElseThrow();
-        ApplicationAccount consoleAccount=accounts.saveAndFlush(new ApplicationAccount(serviceCaller.getId(),console.getId(),ApplicationAccountStatus.ACTIVE));
+        ApplicationAccount consoleAccount=accounts.saveAndFlush(new ApplicationAccount(serviceCaller.getId(),console.getId(),ApplicationAccountStatus.ACTIVE, Instant.now()));
         authMethods.saveAndFlush(new ApplicationAccountAuthMethod(consoleAccount.getId(),"PASSWORD",EntityStatus.ACTIVE));
         credentials.saveAndFlush(new ApplicationPasswordCredential(consoleAccount.getId(),passwordEncoder.encode("BFF-Caller-Password-123"),Instant.now()));
         email = "registration-" + UUID.randomUUID() + "@identity.test";

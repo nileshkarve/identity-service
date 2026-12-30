@@ -1,4 +1,7 @@
 package com.savannah.identity.entity;
+import lombok.ToString;
+import jakarta.persistence.Column;
+
 
 import jakarta.persistence.*;
 
@@ -19,15 +22,21 @@ import org.hibernate.envers.*;
 @AuditTable(value = "APPLICATION_ACCOUNT_AUDIT")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@ToString(onlyExplicitlyIncluded = true)
 public class ApplicationAccount extends BaseEntity {
-    @jakarta.persistence.Column(name = "FAILED_LOGIN_ATTEMPTS", nullable = false)
+    @Version
+    @NotAudited
+    @Column(name = "VERSION", nullable = false)
+    private long version;
+
+    @Column(name = "FAILED_LOGIN_ATTEMPTS", nullable = false)
     private int failedLoginAttempts;
 
-    @jakarta.persistence.Column(name = "LAST_FAILED_LOGIN_AT")
-    private java.time.Instant lastFailedLoginAt;
+    @Column(name = "LAST_FAILED_LOGIN_AT")
+    private Instant lastFailedLoginAt;
 
-    @jakarta.persistence.Column(name = "LOCKED_UNTIL")
-    private java.time.Instant lockedUntil;
+    @Column(name = "LOCKED_UNTIL")
+    private Instant lockedUntil;
 
     @JdbcTypeCode(SqlTypes.BINARY)
     @Column(name = "IDENTITY_USER_ID", nullable = false)
@@ -37,6 +46,7 @@ public class ApplicationAccount extends BaseEntity {
     private UUID applicationId;
     @Enumerated(EnumType.STRING)
     @Column(name = "STATUS", nullable = false)
+    @ToString.Include
     private ApplicationAccountStatus status = ApplicationAccountStatus.PENDING_VERIFICATION;
     @Column(name = "EMAIL_VERIFIED_AT")
     private Instant emailVerifiedAt;
@@ -51,8 +61,8 @@ public class ApplicationAccount extends BaseEntity {
         this.registeredAt = registeredAt;
     }
 
-    public ApplicationAccount(UUID userId, UUID appId, ApplicationAccountStatus status) {
-        this(userId, appId, Instant.now());
+    public ApplicationAccount(UUID userId, UUID appId, ApplicationAccountStatus status, Instant registeredAt) {
+        this(userId, appId, registeredAt);
         this.status = status;
     }
 
@@ -78,11 +88,11 @@ public class ApplicationAccount extends BaseEntity {
         status = value;
     }
 
-    public boolean isTemporarilyLocked(java.time.Instant now) {
+    public boolean isTemporarilyLocked(Instant now) {
         return this.lockedUntil != null && this.lockedUntil.isAfter(now);
     }
 
-    public void recordFailedLogin(java.time.Instant now, java.time.Instant lockUntil) {
+    public void recordFailedLogin(Instant now, Instant lockUntil) {
         this.failedLoginAttempts++;
         this.lastFailedLoginAt = now;
         this.lockedUntil = lockUntil;

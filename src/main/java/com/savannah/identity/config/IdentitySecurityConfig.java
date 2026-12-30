@@ -1,4 +1,5 @@
 package com.savannah.identity.config;
+import com.savannah.identity.constant.IdentityConstants;
 import com.savannah.identity.security.IdentityUserDetailsService;
 import com.savannah.identity.security.GoogleInitiationFilter;
 import com.savannah.identity.security.GoogleOidcFailureHandler;
@@ -6,12 +7,12 @@ import com.savannah.identity.repository.ApplicationRepository;
 import com.savannah.identity.service.SecurityAuditService;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import com.savannah.identity.security.GoogleOidcLoginSuccessHandler;
+import com.savannah.identity.security.GoogleOidcSecurityConfigurer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.core.GrantedAuthority;
@@ -68,7 +69,7 @@ public class IdentitySecurityConfig {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
             Collection<GrantedAuthority> authorities = new ArrayList<>(scopes.convert(jwt));
-            Object roles = jwt.getClaims().get("roles");
+            Object roles = jwt.getClaims().get(IdentityConstants.CLAIM_ROLES);
             if (roles instanceof Collection<?> roleNames) {
                 roleNames.stream().filter(String.class::isInstance).map(String.class::cast)
                         .map(role -> new SimpleGrantedAuthority("ROLE_" + role))
@@ -80,14 +81,19 @@ public class IdentitySecurityConfig {
     }
 
     @Bean SecurityFilterChain identitySecurityFilterChain(HttpSecurity http,IdentityUserDetailsService users,
-            GoogleOidcLoginSuccessHandler googleSuccessHandler,
-            GoogleOidcFailureHandler googleFailureHandler, ApplicationRepository applications, SecurityAuditService audit,
-            OAuth2AuthorizationRequestResolver googleAuthorizationRequestResolver,
-            AuthorizationRequestRepository<OAuth2AuthorizationRequest> googleAuthorizationRequestRepository,
+            GoogleOidcSecurityConfigurer googleConfigurer,
             JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
-        http.userDetailsService(users)
-            .cors(Customizer.withDefaults())
-            .csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+        http.userDetailsService(users).cors(Customizer.withDefaults());
+        configureCsrf(http);
+        configureRequestRules(http);
+        http.httpBasic(Customizer.withDefaults()).formLogin(form -> form.disable())
+            .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
+        googleConfigurer.configure(http);
+        return http.build();
+    }
+
+    private void configureCsrf(HttpSecurity http) throws Exception {
+        http.csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
                 .ignoringRequestMatchers(
                     request -> request.getRequestURI().startsWith(request.getContextPath()+"/api/v1/public/activations"),
@@ -96,8 +102,11 @@ public class IdentitySecurityConfig {
                     request -> {
                         String authorization=request.getHeader("Authorization");
                         return authorization!=null && (authorization.startsWith("Basic ") || authorization.startsWith("Bearer "));
-                    }))
-            .authorizeHttpRequests(auth -> auth
+                    }));
+    }
+
+    private void configureRequestRules(HttpSecurity http) throws Exception {
+        http.authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers("/api/v1/public/**","/api/v1/csrf","/actuator/health/**","/v3/api-docs/**","/swagger-ui/**","/swagger-ui.html").permitAll()
                 .requestMatchers(request -> request.getRequestURI()
@@ -106,17 +115,7 @@ public class IdentitySecurityConfig {
                 .requestMatchers("/api/v1/admin/users/**","/api/v1/admin/roles").hasRole("IDENTITY_SERVICE_ADMIN")
                 .requestMatchers("/api/v1/applications/**").hasAnyRole("IDENTITY_SERVICE_ADMIN","IDENTITY_SERVICE_USER")
                 .requestMatchers("/api/v1/users/me").authenticated()
-                .anyRequest().authenticated())
-            .httpBasic(Customizer.withDefaults()).formLogin(form -> form.disable())
-            .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
-            .oauth2Login(oauth -> oauth
-                    .authorizationEndpoint(endpoint -> endpoint
-                            .authorizationRequestResolver(googleAuthorizationRequestResolver)
-                            .authorizationRequestRepository(googleAuthorizationRequestRepository))
-                    .successHandler(googleSuccessHandler)
-                    .failureHandler(googleFailureHandler))
-            .addFilterBefore(new GoogleInitiationFilter(applications, audit), OAuth2AuthorizationRequestRedirectFilter.class);
-        return http.build();
+                .anyRequest().authenticated());
     }
 
     @Bean

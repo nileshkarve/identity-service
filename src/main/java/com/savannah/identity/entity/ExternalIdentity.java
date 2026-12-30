@@ -1,4 +1,10 @@
 package com.savannah.identity.entity;
+import jakarta.persistence.Version;
+import lombok.ToString;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+
+import com.savannah.identity.util.ExternalIdentityKeyHasher;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -24,7 +30,13 @@ import org.hibernate.type.SqlTypes;
 @AuditTable(value = "EXTERNAL_IDENTITY_AUDIT")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@ToString(onlyExplicitlyIncluded = true)
 public class ExternalIdentity extends BaseEntity {
+    @Version
+    @NotAudited
+    @Column(name = "VERSION", nullable = false)
+    private long version;
+
 
     @JdbcTypeCode(SqlTypes.BINARY)
     @Column(name = "IDENTITY_USER_ID", nullable = false)
@@ -48,7 +60,7 @@ public class ExternalIdentity extends BaseEntity {
     @Column(name = "EMAIL_VERIFIED", nullable = false)
     private boolean emailVerified;
 
-    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @Enumerated(EnumType.STRING)
     @Column(name = "STATUS", nullable = false)
     private EntityStatus status;
 
@@ -58,19 +70,19 @@ public class ExternalIdentity extends BaseEntity {
     @Column(name = "UNLINKED_AT")
     private Instant unlinkedAt;
 
-    public ExternalIdentity(UUID identityUserId, String issuer, String subject) {
+    public ExternalIdentity(UUID identityUserId, String issuer, String subject, Instant linkedAt) {
         this.identityUserId = identityUserId;
         this.issuer = issuer;
         this.subject = subject;
         this.status = EntityStatus.ACTIVE;
         this.emailVerified = false;
-        this.linkedAt = Instant.now();
+        this.linkedAt = linkedAt;
         this.issuerSubjectHash = ExternalIdentityKeyHasher.hash(issuer, subject);
     }
 
     public ExternalIdentity(UUID identityUserId, String issuer, String subject, String providerEmail,
             boolean emailVerified, Instant linkedAt) {
-        this(identityUserId, issuer, subject);
+        this(identityUserId, issuer, subject, linkedAt);
         this.providerEmail = providerEmail;
         this.emailVerified = emailVerified;
         this.linkedAt = linkedAt;

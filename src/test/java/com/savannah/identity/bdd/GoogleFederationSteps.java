@@ -1,4 +1,5 @@
 package com.savannah.identity.bdd;
+import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -130,7 +131,7 @@ public class GoogleFederationSteps {
         setUpApplication(true);
         email="link-"+UUID.randomUUID()+"@identity.test";
         owner=users.saveAndFlush(new IdentityUser(email,"Link User",null));
-        account=accounts.saveAndFlush(new ApplicationAccount(owner.getId(),application.getId(),ApplicationAccountStatus.ACTIVE));
+        account=accounts.saveAndFlush(new ApplicationAccount(owner.getId(),application.getId(),ApplicationAccountStatus.ACTIVE, Instant.now()));
         mail.clear();
         links.request(email,application.getCode());
         String message=mail.latestMessage().getText();
@@ -174,7 +175,7 @@ public class GoogleFederationSteps {
     public void otherIdentityLink() {
         String otherEmail="other-"+UUID.randomUUID()+"@identity.test";
         IdentityUser other=users.saveAndFlush(new IdentityUser(otherEmail,"Other",null));
-        accounts.saveAndFlush(new ApplicationAccount(other.getId(),application.getId(),ApplicationAccountStatus.ACTIVE));
+        accounts.saveAndFlush(new ApplicationAccount(other.getId(),application.getId(),ApplicationAccountStatus.ACTIVE, Instant.now()));
         links.request(otherEmail,application.getCode());
         String message=mail.latestMessage().getText();
         String token=fixtures.extractLinkToken(message,"accountLinkToken");

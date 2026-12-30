@@ -1,4 +1,7 @@
 package com.savannah.identity.controller;
+import lombok.RequiredArgsConstructor;
+import com.savannah.identity.service.AccountActivationService;
+
 import com.savannah.identity.dto.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -9,13 +12,11 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 @RestController
 @RequestMapping("/api/v1/public/activations")
 @SecurityRequirements
+@RequiredArgsConstructor
 public class ActivationController {
-    private final com.savannah.identity.service.AccountActivationService activations;
+    private final AccountActivationService activations;
     private final ApiResponseFactory responses;
-    public ActivationController(com.savannah.identity.service.AccountActivationService service,ApiResponseFactory responses) {
-        this.activations=service;
-        this.responses=responses;
-    }
+    
     @GetMapping("/validate")
     public ApiResponse<Boolean> validate(@RequestParam @NotBlank String token) {
         if(!activations.validate(token)) throw new IllegalArgumentException("Activation link is invalid or has expired");

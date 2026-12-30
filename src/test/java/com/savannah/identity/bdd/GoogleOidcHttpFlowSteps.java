@@ -246,17 +246,9 @@ public class GoogleOidcHttpFlowSteps {
             String[] lines = payload.split("\n", 3);
             String encoded = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
                     (lines[0] + "\n1\n" + lines[2]).getBytes(StandardCharsets.UTF_8));
-            try {
-                byte[] key = java.util.Base64.getDecoder().decode(
-                        "YmRkLWxvY2FsLWtleS10aGF0LWlzLWxvbmdlci10aGFuLTMyLWNoYXJhY3RlcnM=");
-                var mac = javax.crypto.Mac.getInstance("HmacSHA256");
-                mac.init(new javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"));
-                continuationCookie = original.split("=", 2)[0] + "=" + encoded + "." +
-                        java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
-                                mac.doFinal(encoded.getBytes(StandardCharsets.US_ASCII)));
-            } catch (java.security.GeneralSecurityException failure) {
-                throw new IllegalStateException(failure);
-            }
+            byte[] key = java.util.Base64.getDecoder().decode(environment.getRequiredProperty("identity.app-session.hmac-key"));
+            continuationCookie = original.split("=", 2)[0] + "=" + encoded + "." +
+                    com.savannah.identity.util.CryptoUtils.hmacSha256Base64Url(key, encoded);
         }
     }
 
@@ -268,7 +260,7 @@ public class GoogleOidcHttpFlowSteps {
         fullContinuationSetup();
         var app = applications.findByCode(applicationCode).orElseThrow();
         var owner = users.saveAndFlush(new IdentityUser(email, "Password Owner", null));
-        var account = accounts.saveAndFlush(new ApplicationAccount(owner.getId(), app.getId(), ApplicationAccountStatus.ACTIVE));
+        var account = accounts.saveAndFlush(new ApplicationAccount(owner.getId(), app.getId(), ApplicationAccountStatus.ACTIVE, Instant.now()));
         methods.saveAndFlush(new ApplicationAccountAuthMethod(account.getId(), "PASSWORD", EntityStatus.ACTIVE));
         credentials.saveAndFlush(new ApplicationPasswordCredential(account.getId(),
                 encoder.encode("Existing-Password-123"), Instant.now()));

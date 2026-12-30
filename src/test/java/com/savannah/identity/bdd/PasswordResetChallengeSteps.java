@@ -43,8 +43,8 @@ public class PasswordResetChallengeSteps {
         first=applications.saveAndFlush(new Application("SAV_"+suffix,"Savannah", "https://sav-"+suffix.toLowerCase(java.util.Locale.ROOT)+".savannah.test/login", "https://sav-"+suffix.toLowerCase(java.util.Locale.ROOT)+".savannah.test/activate", "https://sav-"+suffix.toLowerCase(java.util.Locale.ROOT)+".savannah.test/reset-password"));
         second=applications.saveAndFlush(new Application("PER_"+suffix,"Personal", "https://per-"+suffix.toLowerCase(java.util.Locale.ROOT)+".savannah.test/login", "https://per-"+suffix.toLowerCase(java.util.Locale.ROOT)+".savannah.test/activate", "https://per-"+suffix.toLowerCase(java.util.Locale.ROOT)+".savannah.test/reset-password"));
         user=users.saveAndFlush(new IdentityUser("reset-"+suffix.toLowerCase()+"@identity.test","Reset User",null));
-        firstAccount=accounts.saveAndFlush(new ApplicationAccount(user.getId(),first.getId(),ApplicationAccountStatus.ACTIVE));
-        ApplicationAccount secondAccount=accounts.saveAndFlush(new ApplicationAccount(user.getId(),second.getId(),ApplicationAccountStatus.ACTIVE));
+        firstAccount=accounts.saveAndFlush(new ApplicationAccount(user.getId(),first.getId(),ApplicationAccountStatus.ACTIVE, Instant.now()));
+        ApplicationAccount secondAccount=accounts.saveAndFlush(new ApplicationAccount(user.getId(),second.getId(),ApplicationAccountStatus.ACTIVE, Instant.now()));
         authMethods.saveAndFlush(new ApplicationAccountAuthMethod(firstAccount.getId(),"PASSWORD",EntityStatus.ACTIVE));
         authMethods.saveAndFlush(new ApplicationAccountAuthMethod(secondAccount.getId(),"PASSWORD",EntityStatus.ACTIVE));
         credentials.saveAndFlush(new ApplicationPasswordCredential(firstAccount.getId(),encoder.encode("Savannah-Old-Password-1"),Instant.now()));
