@@ -1,3 +1,4 @@
+@jwks @kms @regression
 Feature: JWKS key rotation and local verification
   Scenario: JWKS publishes current and previous keys during rollover
     Given a token was issued by the previous signing key

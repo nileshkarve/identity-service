@@ -1,12 +1,6 @@
 package com.savannah.identity.config;
 import com.savannah.identity.constant.IdentityConstants;
 import com.savannah.identity.security.IdentityUserDetailsService;
-import com.savannah.identity.security.GoogleInitiationFilter;
-import com.savannah.identity.security.GoogleOidcFailureHandler;
-import com.savannah.identity.repository.ApplicationRepository;
-import com.savannah.identity.service.SecurityAuditService;
-import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
-import com.savannah.identity.security.GoogleOidcLoginSuccessHandler;
 import com.savannah.identity.security.GoogleOidcSecurityConfigurer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -121,6 +115,17 @@ public class IdentitySecurityConfig {
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
     SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http, ApplicationContextFilter applicationContextFilter) throws Exception {
+        RequestMatcher endpoints = authorizationEndpoints();
+        http.securityMatcher(endpoints)
+                .oauth2AuthorizationServer(server -> server.oidc(Customizer.withDefaults()))
+                .cors(Customizer.withDefaults())
+                .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
+                .oauth2ResourceServer(resource -> resource.jwt(Customizer.withDefaults()))
+                .addFilterBefore(applicationContextFilter, CsrfFilter.class);
+        return http.build();
+    }
+
+    private RequestMatcher authorizationEndpoints() {
         RequestMatcher oauthLoginStart = request -> request.getRequestURI()
                 .startsWith(request.getContextPath() + "/oauth2/authorization/");
         RequestMatcher endpoints = new AndRequestMatcher(new OrRequestMatcher(
@@ -129,12 +134,6 @@ public class IdentitySecurityConfig {
                 PathPatternRequestMatcher.pathPattern("/userinfo"),
                 PathPatternRequestMatcher.pathPattern("/.well-known/**")),
                 new NegatedRequestMatcher(oauthLoginStart));
-        http.securityMatcher(endpoints)
-                .oauth2AuthorizationServer(server -> server.oidc(Customizer.withDefaults()))
-                .cors(Customizer.withDefaults())
-                .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
-                .oauth2ResourceServer(resource -> resource.jwt(Customizer.withDefaults()))
-                .addFilterBefore(applicationContextFilter, CsrfFilter.class);
-        return http.build();
+        return endpoints;
     }
 }

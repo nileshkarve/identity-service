@@ -1,3 +1,4 @@
+@registration @idempotency @regression
 Feature: Passwordless application registration and idempotency
   Scenario: A BFF password registration starts pending and sends one activation email
     Given a registered BFF client for password application registration

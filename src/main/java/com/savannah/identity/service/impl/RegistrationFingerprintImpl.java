@@ -4,7 +4,6 @@ import com.savannah.identity.service.*;
 import com.savannah.identity.util.CryptoUtils;
 
 import java.nio.charset.StandardCharsets;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /** Computes a deterministic keyed fingerprint without retaining the submitted registration payload. */

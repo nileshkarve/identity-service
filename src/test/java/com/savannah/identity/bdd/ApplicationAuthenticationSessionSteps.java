@@ -1,4 +1,5 @@
 package com.savannah.identity.bdd;
+import lombok.RequiredArgsConstructor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -20,33 +21,33 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import java.time.Instant;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+@RequiredArgsConstructor
 public class ApplicationAuthenticationSessionSteps {
-    @Autowired IdentityUserRepository users;
-    @Autowired ApplicationRepository applications;
-    @Autowired ApplicationAccountRepository accounts;
-    @Autowired ApplicationAccountAuthMethodRepository methods;
-    @Autowired ApplicationPasswordCredentialRepository credentials;
-    @Autowired AuthSessionService sessions;
-    @Autowired PasswordEncoder encoder;
-    private String email, savannahCode, personalCode, savannahReference, personalReference;
-    private UUID savannahId, personalId;
+    private final IdentityUserRepository users;
+    private final ApplicationRepository applications;
+    private final ApplicationAccountRepository accounts;
+    private final ApplicationAccountAuthMethodRepository methods;
+    private final ApplicationPasswordCredentialRepository credentials;
+    private final AuthSessionService sessions;
+    private final PasswordEncoder encoder;
+
+
 
     @Given("the user has active Savannah and Personal password accounts")
     public void createAccounts() {
         String suffix=UUID.randomUUID().toString().replace("-","").substring(0,12).toUpperCase();
-        email="session-"+suffix.toLowerCase()+"@identity.test";
-        savannahCode="SAVANNAH_"+suffix;
-        personalCode="PERSONAL_"+suffix;
-        IdentityUser user=users.save(new IdentityUser(email,"Session BDD",null));
-        Application savannah=applications.save(new Application(savannahCode,"Savannah BDD", com.savannah.identity.bdd.support.BddFixtures.appUrl(savannahCode,"login"), com.savannah.identity.bdd.support.BddFixtures.appUrl(savannahCode,"activate"), com.savannah.identity.bdd.support.BddFixtures.appUrl(savannahCode,"reset-password")));
-        Application personal=applications.save(new Application(personalCode,"Personal BDD", com.savannah.identity.bdd.support.BddFixtures.appUrl(personalCode,"login"), com.savannah.identity.bdd.support.BddFixtures.appUrl(personalCode,"activate"), com.savannah.identity.bdd.support.BddFixtures.appUrl(personalCode,"reset-password")));
+        scenario().email="session-"+suffix.toLowerCase()+"@identity.test";
+        scenario().savannahCode="SAVANNAH_"+suffix;
+        scenario().personalCode="PERSONAL_"+suffix;
+        IdentityUser user=users.save(new IdentityUser(scenario().email,"Session BDD",null));
+        Application savannah=applications.save(new Application(scenario().savannahCode,"Savannah BDD", com.savannah.identity.bdd.support.BddFixtures.appUrl(scenario().savannahCode,"login"), com.savannah.identity.bdd.support.BddFixtures.appUrl(scenario().savannahCode,"activate"), com.savannah.identity.bdd.support.BddFixtures.appUrl(scenario().savannahCode,"reset-password")));
+        Application personal=applications.save(new Application(scenario().personalCode,"Personal BDD", com.savannah.identity.bdd.support.BddFixtures.appUrl(scenario().personalCode,"login"), com.savannah.identity.bdd.support.BddFixtures.appUrl(scenario().personalCode,"activate"), com.savannah.identity.bdd.support.BddFixtures.appUrl(scenario().personalCode,"reset-password")));
         ApplicationAccount sa=accounts.save(new ApplicationAccount(user.getId(),savannah.getId(),ApplicationAccountStatus.ACTIVE, Instant.now()));
         ApplicationAccount pa=accounts.save(new ApplicationAccount(user.getId(),personal.getId(),ApplicationAccountStatus.ACTIVE, Instant.now()));
-        savannahId=savannah.getId();
-        personalId=personal.getId();
+        scenario().savannahId=savannah.getId();
+        scenario().personalId=personal.getId();
         methods.save(new ApplicationAccountAuthMethod(sa.getId(),"PASSWORD",EntityStatus.ACTIVE));
         methods.save(new ApplicationAccountAuthMethod(pa.getId(),"PASSWORD",EntityStatus.ACTIVE));
         credentials.save(new ApplicationPasswordCredential(sa.getId(),encoder.encode("Correct-Horse-42!"),Instant.now()));
@@ -55,26 +56,34 @@ public class ApplicationAuthenticationSessionSteps {
 
     @When("the user authenticates separately to Savannah and Personal")
     public void authenticateEachApp() {
-        savannahReference=sessions.authenticate(email,savannahCode,"Correct-Horse-42!","127.0.0.1").reference();
-        personalReference=sessions.authenticate(email,personalCode,"Correct-Horse-42!","127.0.0.1").reference();
+        scenario().savannahReference=sessions.authenticate(scenario().email,scenario().savannahCode,"Correct-Horse-42!","127.0.0.1").reference();
+        scenario().personalReference=sessions.authenticate(scenario().email,scenario().personalCode,"Correct-Horse-42!","127.0.0.1").reference();
     }
 
     @Then("each application context resolves only within its own application")
     public void verifyIsolation() {
-        assertThat(sessions.resolve(savannahReference,savannahId)).isNotNull();
-        assertThat(sessions.resolve(personalReference,personalId)).isNotNull();
-        assertThat(sessions.resolve(savannahReference,personalId)).isNull();
-        assertThat(sessions.resolve(personalReference,savannahId)).isNull();
+        assertThat(sessions.resolve(scenario().savannahReference,scenario().savannahId)).isNotNull();
+        assertThat(sessions.resolve(scenario().personalReference,scenario().personalId)).isNotNull();
+        assertThat(sessions.resolve(scenario().savannahReference,scenario().personalId)).isNull();
+        assertThat(sessions.resolve(scenario().personalReference,scenario().savannahId)).isNull();
     }
 
     @When("the Personal context is revoked")
-    public void revokePersonal() { assertThat(sessions.revoke(personalReference,personalId)).isTrue();
+    public void revokePersonal() { assertThat(sessions.revoke(scenario().personalReference,scenario().personalId)).isTrue();
     }
 
     @Then("Savannah remains authenticated and Personal requires authentication")
     public void verifyIndependentRevocation() {
-        assertThat(sessions.resolve(savannahReference,savannahId)).isNotNull();
-        assertThat(sessions.resolve(personalReference,personalId)).isNull();
+        assertThat(sessions.resolve(scenario().savannahReference,scenario().savannahId)).isNotNull();
+        assertThat(sessions.resolve(scenario().personalReference,scenario().personalId)).isNull();
     }
 
+    private final com.savannah.identity.bdd.support.ScenarioContext context;
+
+    private State scenario() { return context.state(State.class, State::new); }
+
+    static class State {
+        String email, savannahCode, personalCode, savannahReference, personalReference;
+        UUID savannahId, personalId;
+    }
 }

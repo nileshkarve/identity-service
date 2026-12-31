@@ -8,13 +8,31 @@ import org.springframework.stereotype.Component;
 
 @Component
 @ScenarioScope
-public class BddScenarioState {
+public class ScenarioContext {
     private Application application;
     private IdentityUser user;
     private ApplicationAccount account;
     private String email;
     private String applicationCode;
     private String password;
+
+    private final java.util.Map<String, Object> attributes = new java.util.HashMap<>();
+    private org.springframework.test.web.servlet.client.EntityExchangeResult<String> lastResponse;
+
+    public void setLastResponse(org.springframework.test.web.servlet.client.EntityExchangeResult<String> response) {
+        lastResponse = response;
+    }
+    public org.springframework.test.web.servlet.client.EntityExchangeResult<String> lastResponse() { return lastResponse; }
+    public <T> T state(Class<T> type, java.util.function.Supplier<T> factory) {
+        return type.cast(attributes.computeIfAbsent(type.getName(), ignored -> factory.get()));
+    }
+
+    public void put(String key, Object value) { attributes.put(key, value); }
+    public <T> T get(String key, Class<T> type) { return type.cast(attributes.get(key)); }
+    public void clear() {
+        application = null; user = null; account = null; email = null;
+        applicationCode = null; password = null; lastResponse = null; attributes.clear();
+    }
 
     public void setPasswordAccount(BddFixtures.PasswordAccount fixture) {
         application = fixture.application();

@@ -12,8 +12,6 @@ import com.savannah.identity.entity.AuditOutcome;
 import com.savannah.identity.entity.ApplicationAccount;
 import com.savannah.identity.service.GoogleOidcRegistrationService;
 import com.savannah.identity.service.AuthSessionService;
-import com.savannah.identity.repository.ApplicationRepository;
-import com.savannah.identity.service.SecurityAuditService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

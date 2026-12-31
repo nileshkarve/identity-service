@@ -42,7 +42,11 @@ public class AuthenticatedIdentityResolver {
             }
             return new Identity(userId, email);
         }
-        return users.findByEmail(authentication.getName())
+        return resolveByName(authentication.getName());
+    }
+
+    private Identity resolveByName(String name) {
+        return users.findByEmail(name)
                 .map(user -> new Identity(user.getId(), user.getEmail()))
                 .orElseThrow(() -> new AccessDeniedException("Authenticated identity was not found"));
     }

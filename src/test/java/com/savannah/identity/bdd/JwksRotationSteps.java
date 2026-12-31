@@ -23,36 +23,42 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 public class JwksRotationSteps {
+    public JwksRotationSteps(RestTestClient client, TestJwtSigningProvider bddSigningProvider, @Qualifier("kmsWireMock") WireMockServer kmsWireMock, com.savannah.identity.bdd.support.ScenarioContext context) {
+        this.context = context;
+        this.client = client;
+        this.bddSigningProvider = bddSigningProvider;
+        this.kmsWireMock = kmsWireMock;
+    }
+
     private static final String KEY_VERSION = "projects/bdd/locations/global/keyRings/test/cryptoKeys/identity/cryptoKeyVersions/2";
 
-    @Autowired RestTestClient client;
-    @Autowired TestJwtSigningProvider bddSigningProvider;
-    @Autowired @Qualifier("kmsWireMock") WireMockServer kmsWireMock;
+    private final RestTestClient client;
+    private final TestJwtSigningProvider bddSigningProvider;
+    private final WireMockServer kmsWireMock;
 
-    private SignedJWT previousToken;
-    private String cachedJwks;
-    private boolean signingFailed;
+
+
+
 
     @Given("a token was issued by the previous signing key")
     public void issuePreviousToken() throws Exception {
-        previousToken = issueTokenWithPreviousKey();
+        scenario().previousToken = issueTokenWithPreviousKey();
     }
 
     @Given("a token was issued by the previous signing key and the JWKS is cached")
     public void issueAndCacheJwks() throws Exception {
-        previousToken = issueTokenWithPreviousKey();
-        cachedJwks = readJwks();
+        scenario().previousToken = issueTokenWithPreviousKey();
+        scenario().cachedJwks = readJwks();
     }
 
     @When("the public JWKS is read twice")
     public void readJwksTwice() {
-        cachedJwks = readJwks();
-        assertThat(readJwks()).isEqualTo(cachedJwks);
+        scenario().cachedJwks = readJwks();
+        assertThat(readJwks()).isEqualTo(scenario().cachedJwks);
     }
 
     @When("KMS is unavailable for a new signature")
@@ -64,19 +70,19 @@ public class JwksRotationSteps {
         try {
             kmsSigningProvider().sign("new jwt signing input".getBytes(StandardCharsets.UTF_8));
         } catch (RuntimeException ex) {
-            signingFailed = true;
+            scenario().signingFailed = true;
         }
     }
 
     @Then("it contains current and previous key ids and verifies the older token locally")
     public void verifyRolloverKeys() throws Exception {
-        verifyCachedKeysAndPreviousToken(cachedJwks);
+        verifyCachedKeysAndPreviousToken(scenario().cachedJwks);
     }
 
     @Then("signing is rejected and the older token still verifies with the cached JWKS")
     public void verifyOutageAndCachedVerification() throws Exception {
-        assertThat(signingFailed).isTrue();
-        verifyCachedKeysAndPreviousToken(cachedJwks);
+        assertThat(scenario().signingFailed).isTrue();
+        verifyCachedKeysAndPreviousToken(scenario().cachedJwks);
     }
 
     private String readJwks() {
@@ -105,8 +111,8 @@ public class JwksRotationSteps {
         JWKSet jwks = JWKSet.parse(jwksJson);
         assertThat(jwks.getKeys().stream().map(key -> key.getKeyID()).toList())
                 .contains(bddSigningProvider.keyId(), bddSigningProvider.previousKeyId());
-        RSAKey previousPublicKey = (RSAKey) jwks.getKeyByKeyId(previousToken.getHeader().getKeyID());
-        assertThat(previousToken.verify(new RSASSAVerifier(previousPublicKey.toRSAPublicKey()))).isTrue();
+        RSAKey previousPublicKey = (RSAKey) jwks.getKeyByKeyId(scenario().previousToken.getHeader().getKeyID());
+        assertThat(scenario().previousToken.verify(new RSASSAVerifier(previousPublicKey.toRSAPublicKey()))).isTrue();
     }
 
     private GoogleCloudKmsJwtSigningProvider kmsSigningProvider() {
@@ -117,5 +123,14 @@ public class JwksRotationSteps {
             }
         };
         return new GoogleCloudKmsJwtSigningProvider("http://127.0.0.1:9562", KEY_VERSION, "", credentials);
+    }
+    private final com.savannah.identity.bdd.support.ScenarioContext context;
+
+    private State scenario() { return context.state(State.class, State::new); }
+
+    static class State {
+        SignedJWT previousToken;
+        String cachedJwks;
+        boolean signingFailed;
     }
 }

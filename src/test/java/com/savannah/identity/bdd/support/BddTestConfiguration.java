@@ -20,35 +20,24 @@ public class BddTestConfiguration {
     }
 
     @Bean(destroyMethod = "stop")
-    WireMockServer googleOidcWireMock() {
+    WireMockServer googleOidcWireMock(WireMockStubSupport stubs) {
         WireMockServer server = new WireMockServer(WireMockConfiguration.options()
                 .port(9561)
                 .notifier(new ConsoleNotifier(false)));
         server.start();
         log.info("Google OIDC WireMock started on port 9561");
-        server.stubFor(get(urlEqualTo("/.well-known/openid-configuration"))
-                .willReturn(okJson(resource("wiremock/google/openid-configuration.json"))));
-        server.stubFor(get(urlEqualTo("/jwks"))
-                .willReturn(okJson(resource("wiremock/google/jwks.json"))));
-        server.stubFor(get(urlEqualTo("/userinfo"))
-                .willReturn(okJson(resource("wiremock/google/userinfo.json"))));
-        server.stubFor(post(urlEqualTo("/token"))
-                .willReturn(aResponse().withStatus(400).withHeader("Content-Type", "application/json")
-                        .withBody(resource("wiremock/google/error.json"))));
+        stubs.registerGoogle(server);
         return server;
     }
 
     @Bean(destroyMethod = "stop")
-    WireMockServer kmsWireMock() {
+    WireMockServer kmsWireMock(WireMockStubSupport stubs) {
         WireMockServer server = new WireMockServer(WireMockConfiguration.options()
                 .port(9562)
                 .notifier(new ConsoleNotifier(false)));
         server.start();
         log.info("GCP KMS WireMock started on port 9562");
-        server.stubFor(get(urlPathMatching("/v1/.+:publicKey"))
-                .willReturn(okJson(resource("wiremock/kms/publicKey.json"))));
-        server.stubFor(post(urlPathMatching("/v1/.+:asymmetricSign"))
-                .willReturn(okJson(resource("wiremock/kms/asymmetricSign.json"))));
+        stubs.registerKms(server);
         return server;
     }
     @Bean
@@ -70,14 +59,4 @@ public class BddTestConfiguration {
         return new InMemoryClientRegistrationRepository(google);
     }
 
-    private static String resource(String path) {
-        try (var input = BddTestConfiguration.class.getClassLoader().getResourceAsStream(path)) {
-            if (input == null) throw new IllegalStateException("Missing WireMock fixture: " + path);
-            return new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-        } catch (java.io.IOException ex) {
-            throw new IllegalStateException("Could not read WireMock fixture: " + path, ex);
-        }
-    }
-
 }
-

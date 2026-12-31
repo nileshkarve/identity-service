@@ -1,6 +1,4 @@
 package com.savannah.identity.repository;
-import com.savannah.identity.entity.ApplicationAccountStatus;
-import com.savannah.identity.entity.EntityStatus;
 
 
 import com.savannah.identity.entity.ApplicationAuthenticationSession;

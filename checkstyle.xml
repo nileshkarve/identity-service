@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN" "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<module name="Checker">
+    <module name="TreeWalker">
+        <module name="UnusedImports"/>
+        <module name="RedundantImport"/>
+        <module name="ParameterNumber">
+            <property name="max" value="7"/>
+            <property name="ignoreOverriddenMethods" value="true"/>
+        </module>
+        <module name="MethodLength">
+            <property name="max" value="22"/>
+            <property name="countEmpty" value="false"/>
+        </module>
+    <module name="RegexpSinglelineJava">
+        <property name="format" value="System\.(out|err)\.|\.printStackTrace\(|LoggerFactory\.getLogger|Thread\.sleep\(|\bLocalDateTime\b|org\.mockito\.|^\s*@Autowired\b"/>
+        <property name="message" value="Prohibited API or injection annotation"/>
+        <property name="ignoreComments" value="true"/>
+    </module>
+    </module>
+</module>

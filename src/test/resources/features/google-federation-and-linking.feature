@@ -1,3 +1,4 @@
+@google-oidc @account-linking @regression
 Feature: Application-scoped Google federation and account linking
   Scenario: Savannah Google registration activates only its application account
     Given a Savannah application with Google sign-in enabled
@@ -24,15 +25,15 @@ Feature: Application-scoped Google federation and account linking
     When a different identity proves an account-link challenge for that subject
     Then the provider subject remains with its original identity
 
-  Scenario: A globally disabled identity is blocked from Google login across applications
-    Given a globally disabled Google identity has accounts in two enabled applications
+  Scenario Outline: Inactive global identity is blocked from Google login
+    Given a globally "<status>" Google identity has accounts in two enabled applications
     When the identity attempts Google login to either application
     Then Google login is rejected for both application accounts
 
-  Scenario: A globally locked identity is blocked from Google login across applications
-    Given a globally locked Google identity has accounts in two enabled applications
-    When the identity attempts Google login to either application
-    Then Google login is rejected for both application accounts
+    Examples:
+      | status   |
+      | DISABLED |
+      | LOCKED   |
 
   Scenario: Disabling one application account does not disable another application account
     Given one Google application account is disabled while another remains enabled

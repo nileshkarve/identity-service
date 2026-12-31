@@ -1,4 +1,5 @@
 package com.savannah.identity.bdd;
+import lombok.RequiredArgsConstructor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import com.savannah.identity.entity.Application;
@@ -11,54 +12,65 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import java.time.Instant;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Autowired;
 
+@RequiredArgsConstructor
 public class IdempotencyLeaseSteps {
-    @Autowired IdempotencyCoordinator coordinator;
-    @Autowired IdempotencyRecordRepository records;
-    @Autowired ApplicationRepository applications;
-    private UUID applicationId;
-    private String clientId;
-    private String key;
-    private byte[] hash;
-    private IdempotencyCoordinator.Decision decision;
+    private final IdempotencyCoordinator coordinator;
+    private final IdempotencyRecordRepository records;
+    private final ApplicationRepository applications;
+
+
+
+
+
 
     @Given("an idempotency request has an expired in-progress lease")
     public void expiredLease() {
         String code="LEASE_"+UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
-        applicationId=applications.saveAndFlush(new Application(code,code, "https://" + code.toLowerCase(java.util.Locale.ROOT) + ".savannah.test/login",
+        scenario().applicationId=applications.saveAndFlush(new Application(code,code, "https://" + code.toLowerCase(java.util.Locale.ROOT) + ".savannah.test/login",
                 "https://" + code.toLowerCase(java.util.Locale.ROOT) + ".savannah.test/activate", "https://" + code.toLowerCase(java.util.Locale.ROOT) + ".savannah.test/reset-password")).getId();
-        clientId="lease-client-"+UUID.randomUUID();
-        key=UUID.randomUUID().toString();
-        hash=new byte[32];
-        java.util.Arrays.fill(hash,(byte)7);
-        records.saveAndFlush(new IdempotencyRecord(applicationId,clientId,"LEASE_TEST",key,hash,Instant.now().minusSeconds(5)));
+        scenario().clientId="lease-client-"+UUID.randomUUID();
+        scenario().key=UUID.randomUUID().toString();
+        scenario().hash=new byte[32];
+        java.util.Arrays.fill(scenario().hash,(byte)7);
+        records.saveAndFlush(new IdempotencyRecord(scenario().applicationId,scenario().clientId,"LEASE_TEST",scenario().key,scenario().hash,Instant.now().minusSeconds(5)));
     }
 
     @When("the same request retries after lease expiry")
     public void retryExpiredLease() {
-        decision=coordinator.begin(applicationId,clientId,"LEASE_TEST",key,hash);
+        scenario().decision=coordinator.begin(scenario().applicationId,scenario().clientId,"LEASE_TEST",scenario().key,scenario().hash);
     }
 
     @Then("the request acquires a fresh lease for crash recovery")
     public void acquiredFreshLease() {
-        assertThat(decision.kind()).isEqualTo(IdempotencyCoordinator.Kind.ACQUIRED);
-        assertThat(records.findById(decision.recordId()).orElseThrow().getLeaseUntil()).isAfter(Instant.now());
+        assertThat(scenario().decision.kind()).isEqualTo(IdempotencyCoordinator.Kind.ACQUIRED);
+        assertThat(records.findById(scenario().decision.recordId()).orElseThrow().getLeaseUntil()).isAfter(Instant.now());
     }
 
     @Given("a request is already executing under an active idempotency lease")
     public void activeLease() {
         expiredLease();
-        decision=coordinator.begin(applicationId,clientId,"LEASE_TEST",key,hash);
-        assertThat(decision.kind()).isEqualTo(IdempotencyCoordinator.Kind.ACQUIRED);
+        scenario().decision=coordinator.begin(scenario().applicationId,scenario().clientId,"LEASE_TEST",scenario().key,scenario().hash);
+        assertThat(scenario().decision.kind()).isEqualTo(IdempotencyCoordinator.Kind.ACQUIRED);
     }
 
     @When("a concurrent retry arrives with the same fingerprint")
     public void concurrentRetry() {
-        decision=coordinator.begin(applicationId,clientId,"LEASE_TEST",key,hash);
+        scenario().decision=coordinator.begin(scenario().applicationId,scenario().clientId,"LEASE_TEST",scenario().key,scenario().hash);
     }
 
     @Then("the concurrent retry is told the request is in progress")
-    public void inProgress() { assertThat(decision.kind()).isEqualTo(IdempotencyCoordinator.Kind.IN_PROGRESS);
+    public void inProgress() { assertThat(scenario().decision.kind()).isEqualTo(IdempotencyCoordinator.Kind.IN_PROGRESS);
+    }
+    private final com.savannah.identity.bdd.support.ScenarioContext context;
+
+    private State scenario() { return context.state(State.class, State::new); }
+
+    static class State {
+        byte[] hash;
+        UUID applicationId;
+        String clientId;
+        String key;
+        IdempotencyCoordinator.Decision decision;
     }
 }

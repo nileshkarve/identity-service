@@ -1,3 +1,4 @@
+@self-service @regression @smoke
 Feature: Console self-service HTTP endpoints
 
   Scenario: Profile and authentication-method APIs enforce identity ownership

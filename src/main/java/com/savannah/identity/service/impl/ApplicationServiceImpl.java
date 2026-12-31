@@ -14,7 +14,6 @@ import com.savannah.identity.entity.*;
 import com.savannah.identity.repository.ApplicationOauthClientRepository;
 import com.savannah.identity.repository.ApplicationRepository;
 
-import java.util.List;
 import java.util.Locale;
 
 import lombok.extern.slf4j.Slf4j;
@@ -30,7 +29,6 @@ import java.time.Duration;
 import java.util.UUID;
 import java.util.Set;
 
-import org.springframework.beans.factory.annotation.Value;
 
 @Slf4j
 @Service

@@ -1,5 +1,4 @@
 package com.savannah.identity.service.impl;
-import com.savannah.identity.config.IdentityProperties;
 import com.savannah.identity.service.*;
 
 import java.net.URI;
@@ -7,8 +6,6 @@ import java.net.URISyntaxException;
 import java.util.Locale;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Applies the shared safety rules for application-owned endpoints. */

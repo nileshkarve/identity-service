@@ -1,5 +1,4 @@
 package com.savannah.identity.repository;
-import com.savannah.identity.entity.EntityStatus;
 
 import com.savannah.identity.entity.ApplicationOauthClient;
 import org.springframework.data.domain.Page;

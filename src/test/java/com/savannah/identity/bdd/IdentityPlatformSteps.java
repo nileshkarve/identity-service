@@ -7,26 +7,35 @@ import io.cucumber.java.en.*;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.client.RestTestClient;
 public class IdentityPlatformSteps {
+    public IdentityPlatformSteps(RestTestClient client, RecordingJavaMailSender mail, JdbcTemplate jdbc, IdentityUserRepository users, ApplicationRepository applications, ApplicationAccountRepository accounts, com.savannah.identity.bdd.support.PlatformSettings settings) {
+        this.context = settings.context();
+        this.client = client;
+        this.mail = mail;
+        this.jdbc = jdbc;
+        this.users = users;
+        this.applications = applications;
+        this.accounts = accounts;
+        this.adminEmail = settings.environment().getRequiredProperty("identity.bootstrap.admin-email", String.class);
+    }
+
     private static final String ADMIN_PASSWORD="Initial-Console-Password-2026!";
     private static final String SERVICE_USER_EMAIL="service.user@identity.test";
     private static final String SERVICE_USER_PASSWORD="Service-User-Password-2026!";
     private static final String ROLLBACK_EMAIL="rollback@identity.test";
-    @Autowired RestTestClient client;
-    @Autowired RecordingJavaMailSender mail;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired IdentityUserRepository users;
-    @Autowired ApplicationRepository applications;
-    @Autowired ApplicationAccountRepository accounts;
-    @Value("${identity.bootstrap.admin-email}") String adminEmail;
-    private String currentToken;
-    private int lastStatus;
-    private String capturedResponse;
+    private final RestTestClient client;
+    private final RecordingJavaMailSender mail;
+    private final JdbcTemplate jdbc;
+    private final IdentityUserRepository users;
+    private final ApplicationRepository applications;
+    private final ApplicationAccountRepository accounts;
+    private final String adminEmail;
+
+
+
 
     @Given("the service has bootstrapped only the console and its fixed roles")
     public void verifyBootstrap() {
@@ -41,18 +50,23 @@ public class IdentityPlatformSteps {
         assertThat(console.getPasswordResetUrl()).isEqualTo("http://localhost:3000/reset-password");
         ApplicationAccount account=accounts.findByIdentityUserIdAndApplicationId(admin.getId(),console.getId()).orElseThrow();
         assertThat(account.getStatus()).isEqualTo(ApplicationAccountStatus.PENDING_VERIFICATION);
+        verifyBootstrapDetails0();
+    }
+    private void verifyBootstrapDetails0() {
         assertThat(mail.activationEmailSent()).isTrue();
         assertThat(mail.sentTo(adminEmail)).isTrue();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM REVINFO",Integer.class)).isPositive();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM IDENTITY_AUDIT_EVENT WHERE EVENT_TYPE='USER_CREATED'",Integer.class)).isPositive();
-        currentToken=tokenFrom(mail.latestMessageTo(adminEmail).getText());
+        scenario().currentToken=tokenFrom(mail.latestMessageTo(adminEmail).getText());
+
     }
+
     @When("the administrator redeems the activation link with the initial password")
     public void activateAdmin() {
         var result=client.post().uri("/api/v1/public/activations").contentType(MediaType.APPLICATION_JSON)
-            .body(Map.of("token",currentToken,"newPassword",ADMIN_PASSWORD)).exchange();
-        lastStatus=result.returnResult(String.class).getStatus().value();
-        assertThat(lastStatus).isEqualTo(200);
+            .body(Map.of("token",scenario().currentToken,"newPassword",ADMIN_PASSWORD)).exchange();
+        scenario().lastStatus=result.returnResult(String.class).getStatus().value();
+        assertThat(scenario().lastStatus).isEqualTo(200);
     }
     @Then("the administrator authenticates using the database-backed console account")
     public void adminCanAuthenticate() {
@@ -69,6 +83,9 @@ public class IdentityPlatformSteps {
                 .exchange().returnResult(String.class);
         assertThat(listed.getStatus().value()).isEqualTo(200);
         assertThat(listed.getResponseBody()).contains("https://koshbase.savannah.com/activate", "https://koshbase.savannah.com/reset-password");
+        createAndUpdateApplicationUrlsDetails1();
+    }
+    private void createAndUpdateApplicationUrlsDetails1() {
         int before = jdbc.queryForObject("SELECT COUNT(*) FROM APPLICATION_AUDIT WHERE CODE='KOSHBASE'", Integer.class);
         var updated = client.patch().uri("/api/v1/applications/KOSHBASE").headers(h -> h.setBasicAuth(adminEmail, ADMIN_PASSWORD))
                 .contentType(MediaType.APPLICATION_JSON).body(Map.of("name", "KoshBase", "status", "ACTIVE", "googleOidcEnabled", false,
@@ -78,11 +95,16 @@ public class IdentityPlatformSteps {
         assertThat(updated.getStatus().value()).isEqualTo(200);
         assertThat(updated.getResponseBody()).contains("https://koshbase.savannah.com/sign-in");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM APPLICATION_AUDIT WHERE CODE='KOSHBASE'", Integer.class)).isGreaterThan(before);
+
     }
+
 
     @Then("invalid or unknown application URL fields are rejected as problem details")
     public void rejectInvalidApplicationUrls() {
         Map<String, Object> valid = applicationRequest("URLCHECK", "https://urlcheck.savannah.com");
+        rejectInvalidApplicationUrlsDetails2(valid);
+    }
+    private void rejectInvalidApplicationUrlsDetails2(Map<String, Object> valid) {
         for (String invalidUrl : new String[] {"", "not-a-url", "ftp://urlcheck.savannah.com/login",
                 "https://urlcheck.savannah.com/login#fragment", "https://user:pass@urlcheck.savannah.com/login",
                 "https://urlcheck.savannah.com/bad path"}) {
@@ -99,7 +121,9 @@ public class IdentityPlatformSteps {
         var response = client.post().uri("/api/v1/applications").headers(h -> h.setBasicAuth(adminEmail, ADMIN_PASSWORD))
                 .contentType(MediaType.APPLICATION_JSON).body(unknown).exchange().returnResult(String.class);
         assertThat(response.getStatus().value()).isEqualTo(400);
+
     }
+
 
     private Map<String, Object> applicationRequest(String code, String host) {
         return Map.of("code", code, "name", code + " application", "loginUrl", host + "/login",
@@ -114,7 +138,7 @@ public class IdentityPlatformSteps {
     @Then("the consumed activation token cannot be replayed")
     public void replayConsumedToken() {
         client.post().uri("/api/v1/public/activations").contentType(MediaType.APPLICATION_JSON)
-            .body(Map.of("token",currentToken,"newPassword",ADMIN_PASSWORD)).exchange().expectStatus().isBadRequest();
+            .body(Map.of("token",scenario().currentToken,"newPassword",ADMIN_PASSWORD)).exchange().expectStatus().isBadRequest();
     }
     @When("the administrator submits a password field during console user creation")
     public void submitsPasswordField() {
@@ -122,11 +146,11 @@ public class IdentityPlatformSteps {
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("email","password-field@identity.test","displayName","No Password","password","must-not-be-accepted"))
             .exchange();
-        lastStatus=response.returnResult(String.class).getStatus().value();
+        scenario().lastStatus=response.returnResult(String.class).getStatus().value();
     }
     @Then("the password-bearing creation request is rejected without creating the account")
     public void passwordBearingRequestRejected() {
-        assertThat(lastStatus).isEqualTo(400);
+        assertThat(scenario().lastStatus).isEqualTo(400);
         assertThat(users.findByEmail("password-field@identity.test")).isEmpty();
     }
     @When("the administrator creates a console user and the user activates the account")
@@ -166,24 +190,24 @@ public class IdentityPlatformSteps {
         var result=client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("email",ROLLBACK_EMAIL,"displayName","Rollback User","role","IDENTITY_SERVICE_USER")).exchange();
-        lastStatus=result.returnResult(String.class).getStatus().value();
+        scenario().lastStatus=result.returnResult(String.class).getStatus().value();
     }
     @Then("the failed registration leaves no orphaned identity or activation email")
     public void verifyMailRollback() {
-        assertThat(lastStatus).isEqualTo(500);
+        assertThat(scenario().lastStatus).isEqualTo(500);
         assertThat(users.findByEmail(ROLLBACK_EMAIL)).isEmpty();
         assertThat(mail.activationEmailSent()).isFalse();
     }
     @When("the administrator creates a user with mixed-case email and a valid E.164 mobile number")
     public void createMixedCaseEmail() {
-        lastStatus=client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
+        scenario().lastStatus=client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("email","Mixed.Case@Identity.Test","displayName","Mixed Case","mobileNumber","+919876543210"))
             .exchange().returnResult(String.class).getStatus().value();
     }
     @Then("the original email casing is preserved and case-insensitive duplicates and invalid input are rejected")
     public void assertEmailAndMobileRules() {
-        assertThat(lastStatus).isEqualTo(202);
+        assertThat(scenario().lastStatus).isEqualTo(202);
         assertThat(users.findByEmail("mixed.case@identity.test").orElseThrow().getEmail()).isEqualTo("Mixed.Case@Identity.Test");
         client.post().uri("/api/v1/admin/users").headers(h->h.setBasicAuth(adminEmail,ADMIN_PASSWORD))
             .contentType(MediaType.APPLICATION_JSON).body(Map.of("email","mixed.case@identity.test","displayName","Duplicate"))
@@ -199,31 +223,40 @@ public class IdentityPlatformSteps {
     public void resendUnknownEmail() {
         var response=client.post().uri("/api/v1/public/activations/resend").contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("email","unknown@identity.test","applicationCode","SAVANNAH")).exchange().returnResult(String.class);
-        lastStatus=response.getStatus().value();
-        capturedResponse=response.getResponseBody();
+        scenario().lastStatus=response.getStatus().value();
+        scenario().capturedResponse=response.getResponseBody();
     }
     @Then("the response is accepted without revealing whether the email exists")
     public void genericResendAccepted() {
-        assertThat(lastStatus).isEqualTo(202);
-        assertThat(capturedResponse).contains("success.activation.resent");
-        assertThat(capturedResponse).doesNotContain("unknown@identity.test");
+        assertThat(scenario().lastStatus).isEqualTo(202);
+        assertThat(scenario().capturedResponse).contains("success.activation.resent");
+        assertThat(scenario().capturedResponse).doesNotContain("unknown@identity.test");
     }
     @When("an invalid activation link is submitted with Hindi selected")
     public void submitInvalidHindiActivation() {
         var result=client.post().uri("/api/v1/public/activations").header("Accept-Language","hi")
             .contentType(MediaType.APPLICATION_JSON).body(Map.of("token","tampered-token","newPassword",ADMIN_PASSWORD))
             .exchange().returnResult(String.class);
-        lastStatus=result.getStatus().value();
-        capturedResponse=result.getResponseBody();
+        scenario().lastStatus=result.getStatus().value();
+        scenario().capturedResponse=result.getResponseBody();
     }
     @Then("the validation problem response is localized in Hindi")
     public void assertHindiValidation() {
-        assertThat(lastStatus).isEqualTo(400);
-        assertThat(capturedResponse).contains("अनुरोध").contains("errorCode");
+        assertThat(scenario().lastStatus).isEqualTo(400);
+        assertThat(scenario().capturedResponse).contains("अनुरोध").contains("errorCode");
     }
     private String tokenFrom(String body) {
         Matcher matcher=Pattern.compile("[?&]token=([^\\s&]+)").matcher(body);
         if(!matcher.find()) throw new IllegalStateException("Activation URL was not captured in BDD mail message");
         return java.net.URLDecoder.decode(matcher.group(1),java.nio.charset.StandardCharsets.UTF_8);
+    }
+    private final com.savannah.identity.bdd.support.ScenarioContext context;
+
+    private State scenario() { return context.state(State.class, State::new); }
+
+    static class State {
+        String currentToken;
+        int lastStatus;
+        String capturedResponse;
     }
 }

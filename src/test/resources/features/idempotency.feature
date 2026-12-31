@@ -1,3 +1,4 @@
+@idempotency @regression
 Feature: BFF request idempotency
   Scenario: A completed request replays the saved outcome for the same fingerprint
     Given a fresh idempotency scope

@@ -6,7 +6,6 @@ import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import lombok.RequiredArgsConstructor;
-import java.util.List;
 
 import com.savannah.identity.dto.*;
 import com.savannah.identity.entity.Application;

@@ -19,7 +19,6 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.regex.Pattern;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -139,12 +138,17 @@ public class AuthorizationServerConfig {
         UUID applicationId = parseUuid(values[1]);
         String appCode = sessions.findActiveTokenApplicationCode(parseUuid(values[3]), accountId, userId,
                 applicationId, values[2], context.getRegisteredClient().getClientId(), Instant.now(clock)).orElse(null);
+        requireTokenApplication(appCode, audit, userId, accountId, applicationId);
+        return new TokenSubject(userId, accountId, applicationId, values[2], appCode);
+    }
+
+    private void requireTokenApplication(String appCode, SecurityAuditService audit, UUID userId, UUID accountId,
+            UUID applicationId) {
         if (appCode == null) {
             audit.recordSystem(AuditEventType.TOKEN_ISSUANCE, AuditOutcome.DENIED, userId, accountId,
                     applicationId, "oauth-token-account-session-unavailable");
             throw invalidGrant();
         }
-        return new TokenSubject(userId, accountId, applicationId, values[2], appCode);
     }
 
     private void accessClaims(JwtEncodingContext context, IdentityUserRoleRepository userRoles,

@@ -1,3 +1,4 @@
+@kms @regression
 Feature: Google Cloud KMS REST contract
   Scenario: The KMS provider caches its public key and signs through the REST API
     Given KMS returns a valid RSA public key and signature

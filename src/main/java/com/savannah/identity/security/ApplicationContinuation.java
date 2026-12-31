@@ -12,7 +12,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Locale;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
@@ -47,13 +46,17 @@ public class ApplicationContinuation {
             if (parts.length != 2 || !MessageDigest.isEqual(sign(parts[0]).getBytes(StandardCharsets.US_ASCII),
                     parts[1].getBytes(StandardCharsets.US_ASCII))) return null;
             String[] payload = new String(Base64.getUrlDecoder().decode(parts[0]), StandardCharsets.UTF_8).split("\n", 3);
-            if (payload.length != 3 || !code.equals(payload[0])
-                    || clock.instant().getEpochSecond() >= Long.parseLong(payload[1])
-                    || !payload[2].startsWith(PATH) || payload[2].contains("\r") || payload[2].contains("\n")) return null;
+            if (!validPayload(payload, code)) return null;
             return payload[2];
         } catch (IllegalArgumentException invalid) {
             return null;
         }
+    }
+
+    private boolean validPayload(String[] payload, String code) {
+        return !(payload.length != 3 || !code.equals(payload[0])
+                    || clock.instant().getEpochSecond() >= Long.parseLong(payload[1])
+                    || !payload[2].startsWith(PATH) || payload[2].contains("\r") || payload[2].contains("\n"));
     }
 
     public void clear(HttpServletRequest request,HttpServletResponse response, String code) {

@@ -14,7 +14,6 @@ import com.savannah.identity.dto.*;
 import com.savannah.identity.service.ApplicationPasswordService;
 import com.savannah.identity.security.AuthenticatedIdentityResolver;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mail.MailException;
 import org.springframework.security.core.Authentication;

@@ -2,18 +2,10 @@ package com.savannah.identity.service;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
-import com.savannah.identity.util.ValidationUtils;
-import com.savannah.identity.constant.IdentityConstants;
 import com.savannah.identity.entity.*;
 import com.savannah.identity.repository.*;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 public interface UserService {
     IdentityUser getCurrentUser(UUID userId);

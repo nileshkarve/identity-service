@@ -4,7 +4,6 @@ import lombok.ToString;
 import java.security.MessageDigest;
 
 
-import com.savannah.identity.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

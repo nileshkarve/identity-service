@@ -1,3 +1,4 @@
+@idempotency @regression
 Feature: Idempotency lease recovery
   Scenario: An expired lease can be acquired by a retry after a worker crash
     Given an idempotency request has an expired in-progress lease
