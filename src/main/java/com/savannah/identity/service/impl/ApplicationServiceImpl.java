@@ -1,4 +1,7 @@
 package com.savannah.identity.service.impl;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import com.savannah.identity.config.IdentityProperties;
 import com.savannah.identity.service.*;
 import java.util.LinkedHashSet;
@@ -133,8 +136,8 @@ public class ApplicationServiceImpl implements ApplicationService {
     }
 
     @Transactional(readOnly = true)
-    public List<Application> list() {
-        return applications.findAll();
+    public Page<Application> list(Pageable pageable) {
+        return applications.findAll(pageable);
     }
 
     @Transactional
@@ -216,9 +219,9 @@ public class ApplicationServiceImpl implements ApplicationService {
     }
 
     @Transactional(readOnly = true)
-    public List<ApplicationOauthClient> listClients(String code) {
+    public Page<ApplicationOauthClient> listClients(String code, Pageable pageable) {
         Application app = applications.findByCode(code).orElseThrow(() -> new IllegalArgumentException("Application not found"));
-        return clients.findByApplicationId(app.getId());
+        return clients.findByApplicationId(app.getId(), pageable);
     }
 
     @Transactional

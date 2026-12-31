@@ -1,4 +1,7 @@
 package com.savannah.identity.service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import com.savannah.identity.entity.IdentityUser;
 import com.savannah.identity.entity.RevInfoEntity;
 import jakarta.persistence.EntityManager;
@@ -13,6 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 public interface UserAuditHistoryService {
-    public List<RevisionView> findUserHistory(UUID userId);
+    public Page<RevisionView> findUserHistory(UUID userId, Pageable pageable);
     public record RevisionView(Long revision,Instant occurredAt,String actorType,UUID actorUserId,String actorReference) {}
 }

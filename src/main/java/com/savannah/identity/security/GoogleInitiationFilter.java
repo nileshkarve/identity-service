@@ -1,5 +1,6 @@
 package com.savannah.identity.security;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import com.savannah.identity.constant.IdentityConstants;
 
 import com.savannah.identity.entity.EntityStatus;
@@ -18,6 +19,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class GoogleInitiationFilter extends OncePerRequestFilter {
     private final ApplicationRepository applications;
     private final SecurityAuditService audit;
+    private final ProblemDetailResponseWriter problems;
 
     
 
@@ -32,9 +34,8 @@ public class GoogleInitiationFilter extends OncePerRequestFilter {
         String code = request.getParameter(IdentityConstants.CLAIM_APP);
         var app = code == null || code.isBlank() ? null : applications.findByCode(code).orElse(null);
         if (app == null || app.getStatus() != EntityStatus.ACTIVE) {
-            response.setStatus(code == null || code.isBlank() ? 400 : 404);
-            response.setContentType("application/problem+json");
-            response.getWriter().write("{\"title\":\"Application unavailable\",\"errorCode\":\"invalid_application\"}");
+            HttpStatus status = code == null || code.isBlank() ? HttpStatus.BAD_REQUEST : HttpStatus.NOT_FOUND;
+            problems.write(request, response, status, "Application unavailable", "invalid_application");
             return;
         }
         if (!app.isGoogleOidcEnabled()) {

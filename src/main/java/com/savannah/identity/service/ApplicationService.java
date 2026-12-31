@@ -1,4 +1,7 @@
 package com.savannah.identity.service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import java.util.LinkedHashSet;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
@@ -24,11 +27,11 @@ import org.springframework.beans.factory.annotation.Value;
 public interface ApplicationService {
     public void seedConsole();
     public void seedConsoleClient();
-    public List<Application> list();
+    public Page<Application> list(Pageable pageable);
     public Application create(String code, String name, String loginUrl, String activationUrl, String passwordResetUrl);
     public Application update(String code, String name, EntityStatus status, Boolean googleOidcEnabled, String loginUrl, String activationUrl, String passwordResetUrl);
     public ClientRegistration createClientRegistration(String code, String clientId, String clientType, String scopes, String redirectUris);
-    public List<ApplicationOauthClient> listClients(String code);
+    public Page<ApplicationOauthClient> listClients(String code, Pageable pageable);
     public ApplicationOauthClient updateClient(String code, String clientId, String clientType, String scopes, String redirectUris, EntityStatus status);
     public record ClientRegistration(ApplicationOauthClient client, String clientSecret) {
     }

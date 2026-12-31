@@ -1,5 +1,6 @@
 package com.savannah.identity.security;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import com.savannah.identity.entity.EntityStatus;
 import java.util.ArrayList;
 import java.util.Locale;
@@ -40,14 +41,15 @@ public class ApplicationContextFilter extends OncePerRequestFilter {
     private final ApplicationAccountRepository accounts;
     private final ApplicationRepository applications;
     private final SecurityAuditService audit;
+    private final ProblemDetailResponseWriter problems;
     
     @Override protected boolean shouldNotFilter(HttpServletRequest request) { return !request.getRequestURI().endsWith("/oauth2/authorize");
     }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         Application app = applicationFor(request.getParameter(IdentityConstants.CLAIM_CLIENT_ID));
-        if (app == null) { rejectClient(response); return; }
-        if (requiresPkce(request)) { rejectPkce(response, app); return; }
+        if (app == null) { rejectClient(request, response); return; }
+        if (requiresPkce(request)) { rejectPkce(request, response, app); return; }
         ApplicationAuthenticationSession session = sessions.resolve(sessionReference(request, app), app.getId());
         if (session == null) { missingSession(request, response, app); return; }
         establishContext(session, app);
@@ -61,10 +63,8 @@ public class ApplicationContextFilter extends OncePerRequestFilter {
         return app != null && app.getStatus() == EntityStatus.ACTIVE ? app : null;
     }
 
-    private void rejectClient(HttpServletResponse response) throws IOException {
-        response.setStatus(400);
-        response.setContentType("application/problem+json");
-        response.getWriter().write("{\"title\":\"Unknown or inactive OAuth client\",\"status\":400,\"errorCode\":\"invalid_client\"}");
+    private void rejectClient(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        problems.write(request, response, HttpStatus.BAD_REQUEST, "Unknown or inactive OAuth client", "invalid_client");
     }
 
     private boolean requiresPkce(HttpServletRequest request) {
@@ -77,12 +77,10 @@ public class ApplicationContextFilter extends OncePerRequestFilter {
                 || !"S256".equals(request.getParameter("code_challenge_method")));
     }
 
-    private void rejectPkce(HttpServletResponse response, Application app) throws IOException {
+    private void rejectPkce(HttpServletRequest request, HttpServletResponse response, Application app) throws IOException {
         audit.recordSystem(AuditEventType.AUTHENTICATION_FAILURE, AuditOutcome.DENIED, null, null,
                 app.getId(), "oauth-pkce-s256-required");
-        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-        response.setContentType("application/problem+json");
-        response.getWriter().write("{\"title\":\"PKCE S256 is required\",\"status\":400}");
+        problems.write(request, response, HttpStatus.BAD_REQUEST, "PKCE S256 is required", "invalid_request");
     }
 
     private String sessionReference(HttpServletRequest request, Application app) {
@@ -99,15 +97,14 @@ public class ApplicationContextFilter extends OncePerRequestFilter {
             continuation.save(request, response, app.getCode(), request.getQueryString());
             response.sendRedirect(app.getLoginUrl());
         } else {
-            rejectSession(response, app);
+            rejectSession(request, response, app);
         }
     }
 
-    private void rejectSession(HttpServletResponse response, Application app) throws IOException {
-        response.setStatus(401);
-        response.setContentType("application/problem+json");
+    private void rejectSession(HttpServletRequest request, HttpServletResponse response, Application app) throws IOException {
         String code = app.getCode().replaceAll("[^A-Za-z0-9_-]", "");
-        response.getWriter().write("{\"title\":\"Application authentication required\",\"status\":401,\"applicationCode\":\"" + code + "\"}");
+        problems.write(request, response, HttpStatus.UNAUTHORIZED, "Application authentication required",
+                "authentication_required", java.util.Map.of("applicationCode", code));
     }
 
     private void establishContext(ApplicationAuthenticationSession session, Application app) {

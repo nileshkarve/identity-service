@@ -20,6 +20,8 @@ public class OpenApiConfig {
     OpenAPI identityOpenApi(IdentityProperties properties) {
         String issuer = properties.oauth2().issuer();
         return new OpenAPI()
+                .info(new io.swagger.v3.oas.models.info.Info().title("Savannah Identity Service API").version("1.0.0")
+                        .description("Centralized multi-application OAuth2/OIDC identity and account management service."))
                 .servers(List.of(new Server().url(issuer)))
                 .components(new Components()
                         .addSecuritySchemes("BearerAuth", new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT"))

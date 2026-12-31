@@ -1,4 +1,7 @@
 package com.savannah.identity.service.impl;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import com.savannah.identity.config.IdentityProperties;
 import com.savannah.identity.service.*;
 import com.savannah.identity.util.ValidationUtils;
@@ -99,7 +102,7 @@ public class UserServiceImpl implements UserService {
         return access.authMethods().findMethodTypesByApplicationAccountIdAndStatus(account.getId(), EntityStatus.ACTIVE)
                 .stream().sorted().toList();
     }
-    @Transactional(readOnly=true) public List<IdentityUser> listUsers() { return access.users().findAll();
+    @Transactional(readOnly=true) public Page<IdentityUser> listUsers(Pageable pageable) { return access.users().findAll(pageable);
     }
     @Transactional public IdentityUser updatePreferredLanguage(String email,String language) {
         IdentityUser user=access.findUserByEmail(email).orElseThrow(()->new IllegalArgumentException("User not found"));

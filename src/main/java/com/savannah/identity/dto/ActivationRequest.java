@@ -3,4 +3,4 @@ import com.savannah.identity.constant.IdentityConstants;
 
 import jakarta.validation.constraints.*;
 
-public record ActivationRequest(@NotBlank String token,@NotBlank @Size(min=IdentityConstants.MIN_PASSWORD_LENGTH,max=IdentityConstants.MAX_PASSWORD_LENGTH) String newPassword) {}
+public record ActivationRequest(@NotBlank @Size(max = 512) String token,@NotBlank @Size(min=IdentityConstants.MIN_PASSWORD_LENGTH,max=IdentityConstants.MAX_PASSWORD_LENGTH) String newPassword) {}

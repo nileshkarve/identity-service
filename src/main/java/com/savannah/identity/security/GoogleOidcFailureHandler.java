@@ -1,5 +1,6 @@
 package com.savannah.identity.security;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 
 import com.savannah.identity.repository.ApplicationRepository;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Component;
 public class GoogleOidcFailureHandler implements AuthenticationFailureHandler {
     private final ApplicationRepository applications;
     private final ApplicationContinuation continuation;
+    private final ProblemDetailResponseWriter problems;
 
     
 
@@ -23,9 +25,7 @@ public class GoogleOidcFailureHandler implements AuthenticationFailureHandler {
         Object code = request.getAttribute(GoogleApplicationAuthorizationRequestRepository.APPLICATION_CODE_ATTRIBUTE);
         var app = code instanceof String value ? applications.findByCode(value).orElse(null) : null;
         if (app == null) {
-            response.setStatus(400);
-            response.setContentType("application/problem+json");
-            response.getWriter().write("{\"title\":\"Application context unavailable\",\"errorCode\":\"invalid_application\"}");
+            problems.write(request, response, HttpStatus.BAD_REQUEST, "Application context unavailable", "invalid_application");
             return;
         }
         continuation.clear(request, response, app.getCode());
