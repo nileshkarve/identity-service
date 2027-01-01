@@ -6,6 +6,10 @@ Feature: Target application security boundaries
     When the target browser requests authorization
     Then the target browser receives a signed continuation
 
+  Scenario: HTTPS proxy authorization issues a secure continuation
+    Given a target application for edge flows
+    When the target browser requests authorization through the HTTPS proxy
+
   Scenario: API authorization returns a problem
     Given a target application for edge flows
     When the target API requests authorization

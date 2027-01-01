@@ -64,7 +64,7 @@ public class SecurityRegressionSteps {
     }
 
     private int login(String password) {
-        return client.post().uri("/api/v1/authentication-sessions")
+        return client.post().uri("/api/v1/authentication-sessions").headers(h -> BrowserRequests.csrf(client, h))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(new LoginRequest(state.email(), state.applicationCode(), password))
                 .exchange().returnResult(String.class).getStatus().value();

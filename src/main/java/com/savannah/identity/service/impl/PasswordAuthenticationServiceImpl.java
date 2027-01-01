@@ -1,6 +1,9 @@
 package com.savannah.identity.service.impl;
 import com.savannah.identity.config.IdentityProperties;
-import com.savannah.identity.service.*;
+import com.savannah.identity.service.AccountAccessService;
+import com.savannah.identity.service.AccountLoginRateLimiter;
+import com.savannah.identity.service.PasswordAuthenticationService;
+import com.savannah.identity.service.SecurityAuditService;
 import com.savannah.identity.entity.Application;
 import com.savannah.identity.entity.ApplicationAccount;
 import com.savannah.identity.entity.ApplicationAccountStatus;
@@ -25,10 +28,12 @@ public class PasswordAuthenticationServiceImpl implements PasswordAuthentication
     private final PasswordEncoder passwordEncoder;
     private final SecurityAuditService audit;
     private final AccountLoginRateLimiter rateLimiter;
+    private final LoginSourceBudget sourceBudget;
     private final Clock clock;
     private final IdentityProperties properties;
     @Transactional(noRollbackFor = BadCredentialsException.class)
     public ApplicationAccount authenticate(String email, String applicationCode, String rawPassword, String sourceIp) {
+        sourceBudget.check(sourceIp);
         LoginContext login = resolveLogin(email, applicationCode);
         Instant now = Instant.now(clock);
         rejectLocked(login, now);

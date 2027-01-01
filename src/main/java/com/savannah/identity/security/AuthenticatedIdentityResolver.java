@@ -1,4 +1,9 @@
 package com.savannah.identity.security;
+import com.savannah.identity.config.IdentityProperties;
+import com.savannah.identity.repository.ApplicationOauthClientRepository;
+import com.savannah.identity.repository.ApplicationRepository;
+import java.util.Arrays;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import com.savannah.identity.constant.IdentityConstants;
 
@@ -14,6 +19,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class AuthenticatedIdentityResolver {
     private final IdentityUserRepository users;
+    private final IdentityProperties properties;
+    private final ApplicationOauthClientRepository clients;
+    private final ApplicationRepository applications;
 
     
 
@@ -61,7 +69,7 @@ public class AuthenticatedIdentityResolver {
 
     /**
      * Resolves the OAuth client identifier for authenticated client-credentials requests.
-     * JWT client_id is preferred, then the JWT subject, then the authentication name.
+     * Requires a scoped machine access token bound to an active application.
      *
      * @param authentication authenticated OAuth client context
      * @return the client identifier used to scope internal operations
@@ -71,12 +79,29 @@ public class AuthenticatedIdentityResolver {
         if (authentication == null || !authentication.isAuthenticated()) {
             throw new AccessDeniedException("Authenticated client required");
         }
-        if (authentication.getPrincipal() instanceof Jwt jwt) {
+        if (authentication.getPrincipal() instanceof Jwt jwt
+                && "client_credentials".equals(jwt.getClaimAsString("grant_type"))
+                && "registration".equals(jwt.getClaimAsString("purpose"))
+                && properties.oauth2().issuer().equals(jwt.getClaimAsString("iss"))
+                && java.util.List.of("identity-registration").equals(jwt.getAudience())) {
             String clientId = jwt.getClaimAsString(IdentityConstants.CLAIM_CLIENT_ID);
-            if (clientId != null && !clientId.isBlank()) return clientId;
-            if (jwt.getSubject() != null && !jwt.getSubject().isBlank()) return jwt.getSubject();
+            if (clientId != null && clientId.equals(jwt.getSubject()) && permitsRegistration(clientId, jwt)) {
+                return clientId;
+            }
         }
-        return authentication.getName();
+        throw new AccessDeniedException("Registration client required");
+    }
+
+    private boolean permitsRegistration(String clientId, Jwt jwt) {
+        var mapping = clients.findByClientId(clientId)
+                .filter(client -> IdentityConstants.CLIENT_TYPE_CONFIDENTIAL_BFF.equals(client.getClientType()))
+                .orElseThrow(() -> new AccessDeniedException("Confidential client required"));
+        var app = applications.findById(mapping.getApplicationId()).orElseThrow(() -> new AccessDeniedException("Application required"));
+        String scope = app.getCode().toLowerCase(Locale.ROOT) + ":accounts.register";
+        return clients.existsActiveClientAndApplication(clientId)
+                && mapping.getAllowedScopes() != null
+                && Arrays.asList(mapping.getAllowedScopes().split("\\s+")).contains(scope)
+                && java.util.List.of(scope).equals(jwt.getClaimAsStringList("scope"));
     }
 
     private static UUID parseUserId(String subject) {

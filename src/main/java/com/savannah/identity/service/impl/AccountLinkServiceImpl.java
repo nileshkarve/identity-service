@@ -1,9 +1,23 @@
 package com.savannah.identity.service.impl;
+import com.savannah.identity.repository.ApplicationAuthenticationSessionRepository;
 import com.savannah.identity.config.IdentityProperties;
-import com.savannah.identity.service.*;
+import com.savannah.identity.service.AccountAccessService;
+import com.savannah.identity.service.AccountLinkService;
+import com.savannah.identity.service.ChallengeService;
+import com.savannah.identity.service.IdentityEmailService;
+import com.savannah.identity.service.SecurityAuditService;
 
-import com.savannah.identity.entity.*;
-import com.savannah.identity.repository.*;
+import com.savannah.identity.entity.Application;
+import com.savannah.identity.entity.ApplicationAccount;
+import com.savannah.identity.entity.ApplicationAccountStatus;
+import com.savannah.identity.entity.AuditEventType;
+import com.savannah.identity.entity.AuditOutcome;
+import com.savannah.identity.entity.ChallengePurpose;
+import com.savannah.identity.entity.EntityStatus;
+import com.savannah.identity.entity.ExternalIdentity;
+import com.savannah.identity.entity.IdentityChallenge;
+import com.savannah.identity.entity.IdentityUser;
+import com.savannah.identity.repository.ExternalIdentityRepository;
 import java.time.Duration;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
@@ -11,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AccountLinkServiceImpl implements AccountLinkService {
+    private final ApplicationAuthenticationSessionRepository sessions;
     private final ChallengeService challengeService;
     private final AccountAccessService access;
     private final ExternalIdentityRepository externalIdentities;
@@ -18,7 +33,9 @@ public class AccountLinkServiceImpl implements AccountLinkService {
     private final SecurityAuditService audit;
     private final Duration ttl;
 
-    public AccountLinkServiceImpl(ExternalIdentityRepository externalIdentities, IdentityEmailService email, SecurityAuditService audit, IdentityProperties properties, AccountAccessService access, ChallengeService challengeService) {
+    public AccountLinkServiceImpl(ExternalIdentityRepository externalIdentities, IdentityEmailService email, SecurityAuditService audit, IdentityProperties properties, AccountAccessService access, ChallengeService challengeService,
+            ApplicationAuthenticationSessionRepository sessions) {
+        this.sessions = sessions;
         this.access = access;
         this.challengeService = challengeService;
         this.externalIdentities=externalIdentities;
@@ -80,7 +97,9 @@ public class AccountLinkServiceImpl implements AccountLinkService {
         ExternalIdentity identity=externalIdentities.findByIssuerAndSubject(issuer,subject)
                 .filter(value->value.getIdentityUserId().equals(user.getId()))
                 .orElseThrow(()->new IllegalArgumentException("External identity not found"));
-        identity.unlink(Instant.now(challengeService.clock()));
+        Instant now = challengeService.clock().instant();
+        identity.unlink(now);
+        sessions.revokeForIdentity(user.getId(), "GOOGLE_OIDC", now);
         audit.recordSystem(AuditEventType.ACCOUNT_LINK,AuditOutcome.SUCCESS,user.getId(),null,null,"external-identity-unlinked");
     }
 }

@@ -1,0 +1,35 @@
+databaseChangeLog:
+  - changeSet:
+      id: 008-google-state
+      author: identity
+      changes:
+        - createTable:
+            tableName: GOOGLE_AUTH_REQ
+            columns:
+              - column:
+                  name: STATE_ID
+                  type: ${VARCHAR_64}
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: BROWSER_ID
+                  type: ${VARCHAR_64}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: EXPIRES_AT
+                  type: ${VARCHAR_32}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: REQUEST_DATA
+                  type: ${TEXT}
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: GOOGLE_AUTH_REQ
+            indexName: IX_GOOGLE_AUTH_EXP
+            columns:
+              - column:
+                  name: EXPIRES_AT

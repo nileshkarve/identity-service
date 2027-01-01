@@ -35,5 +35,6 @@ public class DatabaseCleanupHelper {
         truncateAllTables();
         mail.resetAll();
         bootstrap.run(null);
+        mail.messageCount();
     }
 }

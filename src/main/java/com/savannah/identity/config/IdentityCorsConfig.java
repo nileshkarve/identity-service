@@ -17,7 +17,7 @@ public class IdentityCorsConfig {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(Arrays.stream(properties.cors().allowedOrigins().split(",")).map(String::trim).filter(value -> !value.isEmpty()).toList());
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", IdentityConstants.HEADER_APPLICATION_CONTEXT, IdentityConstants.HEADER_IDEMPOTENCY_KEY, "X-XSRF-TOKEN"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", IdentityConstants.HEADER_IDEMPOTENCY_KEY, "X-XSRF-TOKEN"));
         cors.setExposedHeaders(List.of("Location", "WWW-Authenticate"));
         cors.setAllowCredentials(true);
         cors.setMaxAge(3600L);

@@ -45,7 +45,7 @@ public class CommonSteps {
         var matcher = Pattern.compile("[?&]token=([^\\s&]+)").matcher(body);
         if (!matcher.find()) throw new IllegalStateException("Activation link missing");
         String token = java.net.URLDecoder.decode(matcher.group(1), java.nio.charset.StandardCharsets.UTF_8);
-        client.post().uri("/api/v1/public/activations").contentType(MediaType.APPLICATION_JSON)
+        client.post().uri("/api/v1/public/activations").headers(h -> BrowserRequests.csrf(client, h)).contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("token", token, "newPassword", "Initial-Console-Password-2026!"))
                 .exchange().expectStatus().isOk();
     }

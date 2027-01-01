@@ -15,3 +15,7 @@ Feature: Console self-service HTTP endpoints
     Given an active password account is ready for application "SESSION_HTTP"
     When the user logs in and revokes the application session over HTTP
     Then the application session cookie is issued and cleared on revoke
+
+  Scenario: HTTPS proxy session login issues a secure cookie
+    Given an active password account is ready for application "SESSION_PROXY"
+    When the user logs in through the HTTPS proxy

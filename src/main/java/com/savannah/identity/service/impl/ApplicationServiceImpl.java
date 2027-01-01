@@ -3,14 +3,18 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import com.savannah.identity.config.IdentityProperties;
-import com.savannah.identity.service.*;
+import com.savannah.identity.entity.OAuthClientType;
+import com.savannah.identity.service.ApplicationService;
+import com.savannah.identity.service.ApplicationUrlValidator;
 import java.util.LinkedHashSet;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 
 import com.savannah.identity.constant.IdentityConstants;
 
-import com.savannah.identity.entity.*;
+import com.savannah.identity.entity.Application;
+import com.savannah.identity.entity.ApplicationOauthClient;
+import com.savannah.identity.entity.EntityStatus;
 import com.savannah.identity.repository.ApplicationOauthClientRepository;
 import com.savannah.identity.repository.ApplicationRepository;
 
@@ -176,9 +180,10 @@ public class ApplicationServiceImpl implements ApplicationService {
     public ClientRegistration createClientRegistration(String code, String clientId, String clientType, String scopes, String redirectUris) {
         Application app = applications.findByCode(code).orElseThrow(() -> new IllegalArgumentException("Application not found"));
         validateNewClient(app, clientId, clientType, scopes, redirectUris);
-        String secret = UUID.randomUUID().toString() + UUID.randomUUID();
+        String secret = OAuthClientType.valueOf(clientType) == OAuthClientType.PUBLIC_SPA
+                ? null : UUID.randomUUID().toString() + UUID.randomUUID();
         RegisteredClient.Builder registration = newClientBuilder(clientId, clientType, secret);
-        addGrantTypes(registration, clientType, redirectUris);
+        addGrantTypes(registration, clientType, redirectUris, scopes);
         if (scopes != null) for (String scope : scopes.split("\\s+")) if (!scope.isBlank()) registration.scope(scope);
         ApplicationOauthClient saved = clients.save(new ApplicationOauthClient(app.getId(), clientId, clientType, scopes, redirectUris));
         registeredClients.save(registration.build());
@@ -190,30 +195,49 @@ public class ApplicationServiceImpl implements ApplicationService {
             throw new IllegalArgumentException("Client identifier and type are required");
         if (clients.findByClientId(clientId).isPresent())
             throw new IllegalStateException("OAuth client is already mapped");
-        if (clientType.toUpperCase(Locale.ROOT).contains("BFF") && (redirectUris == null || redirectUris.isBlank()))
+        if (OAuthClientType.valueOf(clientType) == OAuthClientType.OIDC) {
+            throw new IllegalArgumentException("Federation mappings require provider configuration");
+        }
+        if (OAuthClientType.valueOf(clientType).requiresRedirect(redirectUris))
             throw new IllegalArgumentException("Browser BFF clients require exact redirect URIs");
         validateScopes(app.getCode(), scopes);
     }
 
+
     private RegisteredClient.Builder newClientBuilder(String clientId, String clientType, String secret) {
+        if (OAuthClientType.valueOf(clientType) == OAuthClientType.PUBLIC_SPA) {
+            return RegisteredClient.withId(UUID.randomUUID().toString())
+                    .clientId(clientId).clientName(clientId)
+                    .clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
+                    .clientSettings(ClientSettings.builder().requireProofKey(true).build())
+                    .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(accessTokenTtl).build());
+        }
         return RegisteredClient.withId(UUID.randomUUID().toString())
                 .clientId(clientId).clientName(clientId).clientSecret(encoder.encode(secret))
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_POST)
-                .clientSettings(ClientSettings.builder().requireProofKey(clientType.toUpperCase(Locale.ROOT).contains(IdentityConstants.CLIENT_TYPE_BFF_MARKER)).build())
+                .clientSettings(ClientSettings.builder().requireProofKey(true).build())
                 .tokenSettings(TokenSettings.builder().accessTokenTimeToLive(accessTokenTtl).reuseRefreshTokens(false).build());
     }
 
-    private void addGrantTypes(RegisteredClient.Builder registration, String clientType, String redirectUris) {
+    private void addGrantTypes(RegisteredClient.Builder registration, String clientType, String redirectUris, String scopes) {
+        if (OAuthClientType.valueOf(clientType) == OAuthClientType.PUBLIC_SPA) {
+            registration.authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE);
+            for (String uri : redirectUris.split(",", -1)) {
+                registration.redirectUri(exactRedirect(uri.trim()));
+            }
+            return;
+        }
         if (redirectUris != null && !redirectUris.isBlank()) {
-            for (String uri : redirectUris.split("\\s*,\\s*")) registration.redirectUri(uri);
+            for (String uri : redirectUris.split("\\s*,\\s*")) registration.redirectUri(exactRedirect(uri));
             registration.authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                     .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN);
-            if (IdentityConstants.CLIENT_TYPE_CONFIDENTIAL_BFF.equalsIgnoreCase(clientType)) {
+            if (allowsRegistration(scopes)) {
                 registration.authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS);
             }
-        } else
-            registration.authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS);
+        } else {
+            throw new IllegalArgumentException("Redirect URI required");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -228,33 +252,71 @@ public class ApplicationServiceImpl implements ApplicationService {
         ApplicationOauthClient client = clients.findByClientId(clientId).filter(value -> value.getApplicationId().equals(app.getId()))
                 .orElseThrow(() -> new IllegalArgumentException("OAuth client mapping not found"));
         String effectiveRedirects = redirectUris == null ? client.getRedirectUris() : redirectUris;
+        if (!client.getClientType().equals(clientType)) {
+            throw new IllegalArgumentException("OAuth client type is immutable");
+        }
         validateUpdatedClient(app, clientType, scopes, effectiveRedirects);
-        updateRegisteredClient(clientId, scopes, effectiveRedirects);
+        updateRegisteredClient(clientId, scopes, effectiveRedirects, OAuthClientType.valueOf(clientType));
         client.update(clientType, scopes, effectiveRedirects, status == null ? client.getStatus() : status);
         return client;
     }
 
     private void validateUpdatedClient(Application app, String clientType, String scopes, String effectiveRedirects) {
         if (clientType == null || clientType.isBlank()) throw new IllegalArgumentException("Client type is required");
-        if (clientType.toUpperCase(Locale.ROOT).contains("BFF") && (effectiveRedirects == null || effectiveRedirects.isBlank()))
+        if (OAuthClientType.valueOf(clientType) == OAuthClientType.OIDC) {
+            throw new IllegalArgumentException("Federation mappings require provider configuration");
+        }
+        if (OAuthClientType.valueOf(clientType).requiresRedirect(effectiveRedirects))
             throw new IllegalArgumentException("Browser BFF clients require exact redirect URIs");
         validateScopes(app.getCode(), scopes);
     }
 
-    private void updateRegisteredClient(String clientId, String scopes, String effectiveRedirects) {
+    private void updateRegisteredClient(String clientId, String scopes, String effectiveRedirects, OAuthClientType type) {
         RegisteredClient existing = registeredClients.findByClientId(clientId);
         if (existing == null) throw new IllegalStateException("Registered OAuth client is missing");
         RegisteredClient.Builder registration = RegisteredClient.from(existing);
+        reconcilePolicy(registration, existing, type, scopes);
         registration.redirectUris(values -> {
             values.clear();
             if (effectiveRedirects != null)
-                for (String uri : effectiveRedirects.split("\\s*,\\s*")) if (!uri.isBlank()) values.add(uri);
+                for (String uri : effectiveRedirects.split("\\s*,\\s*")) if (!uri.isBlank()) values.add(exactRedirect(uri));
         });
         registration.scopes(values -> {
             values.clear();
             if (scopes != null) for (String scope : scopes.split("\\s+")) if (!scope.isBlank()) values.add(scope);
         });
         registeredClients.save(registration.build());
+    }
+
+    private void reconcilePolicy(RegisteredClient.Builder builder, RegisteredClient existing, OAuthClientType type, String scopes) {
+        builder.clientAuthenticationMethods(Set::clear);
+        builder.authorizationGrantTypes(Set::clear);
+        builder.authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE);
+        builder.clientSettings(ClientSettings.withSettings(existing.getClientSettings().getSettings()).requireProofKey(true).build());
+        if (type == OAuthClientType.PUBLIC_SPA) {
+            builder.clientSecret(null).clientSecretExpiresAt(null).clientAuthenticationMethod(ClientAuthenticationMethod.NONE);
+            return;
+        }
+        builder.clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC);
+        builder.clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_POST);
+        builder.authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN);
+        if (allowsRegistration(scopes)) {
+            builder.authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS);
+        }
+    }
+
+    private boolean allowsRegistration(String scopes) {
+        return scopes != null && java.util.Arrays.stream(scopes.split("\\s+"))
+                .anyMatch(scope -> scope.endsWith(":accounts.register"));
+    }
+
+    private String exactRedirect(String value) {
+        java.net.URI uri = java.net.URI.create(value);
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+                || uri.getRawUserInfo() != null || uri.getRawFragment() != null || value.contains("*")) {
+            throw new IllegalArgumentException("Exact HTTPS redirect required");
+        }
+        return value;
     }
 
     private static void validateScopes(String applicationCode, String scopes) {

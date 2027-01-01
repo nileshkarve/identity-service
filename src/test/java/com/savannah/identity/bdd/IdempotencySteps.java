@@ -44,7 +44,7 @@ public class IdempotencySteps {
         IdempotencyCoordinator.Decision first =
                 coordinator.begin(scenario().applicationId, scenario().clientId, "BDD_OPERATION", scenario().key, scenario().fingerprint);
         assertThat(first.kind()).isEqualTo(IdempotencyCoordinator.Kind.ACQUIRED);
-        coordinator.complete(first.recordId(), 202, "{\"accepted\":true}");
+        coordinator.complete(first, 202, "{\"accepted\":true}");
         scenario().replay = coordinator.begin(scenario().applicationId, scenario().clientId, "BDD_OPERATION", scenario().key, scenario().fingerprint);
     }
 

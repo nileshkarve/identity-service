@@ -1,0 +1,46 @@
+server:
+  servlet:
+    context-path: /
+  ssl:
+    enabled: false
+  request:
+    header:
+      forwarded:
+        strategy: framework
+        naming: x-forwarded
+        use-prefix: true
+  tomcat:
+    servlet:
+      use-relative-redirects: false
+
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:4}
+      minimum-idle: ${DB_POOL_MIN_IDLE:1}
+      connection-timeout: 10000
+      idle-timeout: 300000
+      max-lifetime: 600000
+
+identity:
+  application-urls:
+    require-https: true
+  db:
+    provider: mysql
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    csrf:
+      enabled: true
+    oauth:
+      client-id: identity-console
+      use-pkce-with-authorization-code-grant: true
+      scopes: openid profile email identity:console

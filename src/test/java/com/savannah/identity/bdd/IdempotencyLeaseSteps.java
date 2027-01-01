@@ -66,6 +66,20 @@ public class IdempotencyLeaseSteps {
 
     private State scenario() { return context.state(State.class, State::new); }
 
+    @Then("a former lease owner cannot complete or fail the renewed request")
+    public void rejectStaleOwner() {
+        var lease = scenario().decision;
+        var stale = IdempotencyCoordinator.Decision.acquired(lease.recordId(), lease.fence() - 1);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> coordinator.complete(stale, 202, "obsolete"))
+                .isInstanceOf(com.savannah.identity.service.IdempotencyConflictException.class);
+        coordinator.fail(stale);
+        coordinator.complete(lease, 202, "accepted");
+        coordinator.fail(lease);
+        concurrentRetry();
+        assertThat(scenario().decision.kind()).isEqualTo(IdempotencyCoordinator.Kind.REPLAY);
+        assertThat(scenario().decision.responseBody()).isEqualTo("accepted");
+    }
+
     static class State {
         byte[] hash;
         UUID applicationId;

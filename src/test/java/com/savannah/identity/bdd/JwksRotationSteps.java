@@ -94,7 +94,7 @@ public class JwksRotationSteps {
     private SignedJWT issueTokenWithPreviousKey() throws Exception {
         Instant now = Instant.now();
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .issuer("http://localhost:8081/bdd")
+                .issuer("https://localhost:8081/bdd")
                 .subject(UUID.randomUUID().toString())
                 .audience("previous-key-api")
                 .issueTime(Date.from(now))

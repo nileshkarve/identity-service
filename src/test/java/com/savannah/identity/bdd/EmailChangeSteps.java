@@ -67,7 +67,7 @@ public class EmailChangeSteps {
     @When("the identity requests confirmation at the new email address")
     public void requestEmailChange() {
         scenario().status = client.post().uri("/api/v1/users/me/email-change/challenges")
-                .headers(headers -> headers.setBasicAuth(scenario().currentEmail, scenario().password))
+                .headers(headers -> BrowserRequests.console(client, headers, scenario().currentEmail, scenario().password))
                 .contentType(MediaType.APPLICATION_JSON).body(Map.of("newEmail", scenario().newEmail))
                 .exchange().returnResult(String.class).getStatus().value();
         assertThat(scenario().status).as("email-change challenge response status").isEqualTo(202);
@@ -88,7 +88,7 @@ public class EmailChangeSteps {
     @When("the identity redeems the email-change challenge")
     public void redeemEmailChange() {
         scenario().status = client.post().uri("/api/v1/users/me/email-change")
-                .headers(headers -> headers.setBasicAuth(scenario().currentEmail, scenario().password))
+                .headers(headers -> BrowserRequests.console(client, headers, scenario().currentEmail, scenario().password))
                 .contentType(MediaType.APPLICATION_JSON).body(Map.of("token", scenario().token))
                 .exchange().returnResult(String.class).getStatus().value();
     }
@@ -99,16 +99,16 @@ public class EmailChangeSteps {
         IdentityUser user = users.findByEmail(scenario().newEmail).orElseThrow();
         assertThat(user.getEmailVerifiedAt()).isNotNull();
         assertThat(users.findByEmail(scenario().currentEmail)).isEmpty();
-        client.get().uri("/api/v1/users/me").headers(headers -> headers.setBasicAuth(scenario().newEmail, scenario().password))
+        client.get().uri("/api/v1/users/me").headers(headers -> BrowserRequests.console(client, headers, scenario().newEmail, scenario().password))
                 .exchange().expectStatus().isOk();
-        client.get().uri("/api/v1/users/me").headers(headers -> headers.setBasicAuth(scenario().currentEmail, scenario().password))
+        client.get().uri("/api/v1/users/me").headers(headers -> BrowserRequests.console(client, headers, scenario().currentEmail, scenario().password))
                 .exchange().expectStatus().isUnauthorized();
     }
 
     @Then("the consumed email-change challenge cannot be used again")
     public void challengeIsSingleUse() {
         scenario().status = client.post().uri("/api/v1/users/me/email-change")
-                .headers(headers -> headers.setBasicAuth(scenario().newEmail, scenario().password))
+                .headers(headers -> BrowserRequests.console(client, headers, scenario().newEmail, scenario().password))
                 .contentType(MediaType.APPLICATION_JSON).body(Map.of("token", scenario().token))
                 .exchange().returnResult(String.class).getStatus().value();
         assertThat(scenario().status).isEqualTo(400);
@@ -123,7 +123,7 @@ public class EmailChangeSteps {
     @When("the identity requests the already-owned email address")
     public void requestOwnedAddress() {
         scenario().status = client.post().uri("/api/v1/users/me/email-change/challenges")
-                .headers(headers -> headers.setBasicAuth(scenario().currentEmail, scenario().password))
+                .headers(headers -> BrowserRequests.console(client, headers, scenario().currentEmail, scenario().password))
                 .contentType(MediaType.APPLICATION_JSON).body(Map.of("newEmail", scenario().newEmail))
                 .exchange().returnResult(String.class).getStatus().value();
     }
