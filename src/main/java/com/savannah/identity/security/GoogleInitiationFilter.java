@@ -1,4 +1,7 @@
 package com.savannah.identity.security;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import com.savannah.identity.constant.IdentityConstants;
 
 import com.savannah.identity.entity.EntityStatus;
 import com.savannah.identity.repository.ApplicationRepository;
@@ -12,14 +15,13 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+@RequiredArgsConstructor
 public class GoogleInitiationFilter extends OncePerRequestFilter {
     private final ApplicationRepository applications;
     private final SecurityAuditService audit;
+    private final ProblemDetailResponseWriter problems;
 
-    public GoogleInitiationFilter(ApplicationRepository applications, SecurityAuditService audit) {
-        this.applications = applications;
-        this.audit = audit;
-    }
+    
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -29,12 +31,11 @@ public class GoogleInitiationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String code = request.getParameter("app");
+        String code = request.getParameter(IdentityConstants.CLAIM_APP);
         var app = code == null || code.isBlank() ? null : applications.findByCode(code).orElse(null);
         if (app == null || app.getStatus() != EntityStatus.ACTIVE) {
-            response.setStatus(code == null || code.isBlank() ? 400 : 404);
-            response.setContentType("application/problem+json");
-            response.getWriter().write("{\"title\":\"Application unavailable\",\"errorCode\":\"invalid_application\"}");
+            HttpStatus status = code == null || code.isBlank() ? HttpStatus.BAD_REQUEST : HttpStatus.NOT_FOUND;
+            problems.write(request, response, status, "Application unavailable", "invalid_application");
             return;
         }
         if (!app.isGoogleOidcEnabled()) {

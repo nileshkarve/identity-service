@@ -1,4 +1,5 @@
 package com.savannah.identity.bdd;
+import lombok.RequiredArgsConstructor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -8,71 +9,92 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.beans.factory.annotation.Autowired;
 
+@RequiredArgsConstructor
 public class GoogleOidcSteps {
 
-    @Autowired
-    private GoogleOidcRegistrationService validator;
+    private final GoogleOidcRegistrationService validator;
 
-    private String issuer;
-    private String subject;
-    private List<String> audiences;
-    private Object emailVerified;
-    private Instant expiresAt;
-    private boolean accepted;
+
+
+
+
+
+
 
     @Given("valid Google ID token claims")
     public void validGoogleClaims() {
-        issuer = "http://localhost:9561";
-        subject = "google-bdd-subject";
-        audiences = List.of("identity-google-local");
-        emailVerified = Boolean.TRUE;
-        expiresAt = Instant.now().plusSeconds(600);
-        accepted = false;
+        scenario().issuer = "http://localhost:9561";
+        scenario().subject = "google-bdd-subject";
+        scenario().audiences = List.of("identity-google-local");
+        scenario().emailVerified = Boolean.TRUE;
+        scenario().expiresAt = Instant.now().plusSeconds(600);
+        scenario().accepted = false;
     }
 
     @Given("Google ID token claims have an unverified email")
     public void unverifiedEmail() {
         validGoogleClaims();
-        emailVerified = Boolean.FALSE;
+        scenario().emailVerified = Boolean.FALSE;
     }
 
     @Given("Google ID token claims have an unexpected issuer")
     public void wrongIssuer() {
         validGoogleClaims();
-        issuer = "https://attacker.example";
+        scenario().issuer = "https://attacker.example";
     }
 
     @Given("Google ID token claims have a different audience")
     public void wrongAudience() {
         validGoogleClaims();
-        audiences = List.of("another-client");
+        scenario().audiences = List.of("another-client");
     }
 
     @Given("Google ID token claims are expired")
     public void expiredToken() {
         validGoogleClaims();
-        expiresAt = Instant.now().minusSeconds(5);
+        scenario().expiresAt = Instant.now().minusSeconds(5);
     }
 
     @When("the Identity Service validates Google claims")
     public void validateGoogleClaims() {
         try {
-            validator.validateClaims(issuer, subject, audiences, emailVerified, expiresAt, "identity-google-local", Instant.now());
-            accepted = true;
+            validator.validateClaims(scenario().issuer, scenario().subject, scenario().audiences, scenario().emailVerified, scenario().expiresAt, "identity-google-local", Instant.now());
+            scenario().accepted = true;
         } catch (org.springframework.security.oauth2.core.OAuth2AuthenticationException rejected) {
-            accepted = false;
+            scenario().accepted = false;
         }
     }
 
     @Then("the Google identity claims are accepted")
     public void claimsAccepted() {
-        assertThat(accepted).isTrue();
+        assertThat(scenario().accepted).isTrue();
     }
 
     @Then("the Google identity claims are rejected")
     public void claimsRejected() {
-        assertThat(accepted).isFalse();
+        assertThat(scenario().accepted).isFalse();
+    }
+    @Given("Google ID token claims have {string}")
+    public void invalidClaims(String condition) {
+        switch (condition) {
+            case "unverified email" -> unverifiedEmail();
+            case "unexpected issuer" -> wrongIssuer();
+            case "different audience" -> wrongAudience();
+            case "expired token" -> expiredToken();
+            default -> throw new IllegalArgumentException(condition);
+        }
+    }
+    private final com.savannah.identity.bdd.support.ScenarioContext context;
+
+    private State scenario() { return context.state(State.class, State::new); }
+
+    static class State {
+        String issuer;
+        String subject;
+        List<String> audiences;
+        Object emailVerified;
+        Instant expiresAt;
+        boolean accepted;
     }
 }

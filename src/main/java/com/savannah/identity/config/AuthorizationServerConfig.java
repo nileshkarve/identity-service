@@ -1,12 +1,24 @@
 package com.savannah.identity.config;
+import com.nimbusds.jose.jwk.JWK;
+import com.nimbusds.jose.jwk.JWKSelector;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.context.annotation.Primary;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
+
+import com.savannah.identity.constant.IdentityConstants;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.regex.Pattern;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,21 +35,18 @@ import org.springframework.security.oauth2.server.authorization.token.OAuth2Toke
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import com.savannah.identity.repository.IdentityUserRoleRepository;
-import com.savannah.identity.repository.IdentityRoleRepository;
 import com.savannah.identity.repository.ApplicationOauthClientRepository;
-import com.savannah.identity.repository.ApplicationRepository;
-import com.savannah.identity.repository.ApplicationAccountRepository;
-import com.savannah.identity.repository.IdentityUserRepository;
-import com.savannah.identity.repository.ApplicationAccountAuthMethodRepository;
 import com.savannah.identity.repository.ApplicationAuthenticationSessionRepository;
-import com.savannah.identity.entity.ApplicationAccountStatus;
-import com.savannah.identity.entity.EntityStatus;
 import com.savannah.identity.security.ActiveRegisteredClientRepository;
 import com.savannah.identity.service.SecurityAuditService;
 import com.savannah.identity.entity.AuditEventType;
 import com.savannah.identity.entity.AuditOutcome;
 import com.savannah.identity.security.JwtSigningProvider;
 import com.savannah.identity.security.ProviderJwtEncoder;
+import com.savannah.identity.security.GoogleCloudKmsJwtSigningProvider;
+import com.savannah.identity.service.impl.DefaultApplicationUrlValidator;
+import com.savannah.identity.service.ApplicationUrlValidator;
+import org.springframework.context.annotation.Profile;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.KeyUse;
@@ -57,13 +66,13 @@ public class AuthorizationServerConfig {
             private volatile JWKSet cached;
 
             @Override
-            public java.util.List<com.nimbusds.jose.jwk.JWK> get(com.nimbusds.jose.jwk.JWKSelector selector, SecurityContext context) {
+            public List<JWK> get(JWKSelector selector, SecurityContext context) {
                 JWKSet current = cached;
                 if (current == null) synchronized (this) {
                     current = cached;
                     if (current == null) {
-                        java.util.List<com.nimbusds.jose.jwk.JWK> keys = provider.verificationKeys().stream()
-                                .map(key -> (com.nimbusds.jose.jwk.JWK) new RSAKey.Builder(key.publicKey())
+                        List<JWK> keys = provider.verificationKeys().stream()
+                                .map(key -> (JWK) new RSAKey.Builder(key.publicKey())
                                         .keyID(key.keyId()).algorithm(JWSAlgorithm.PS256).keyUse(KeyUse.SIGNATURE).build())
                                 .toList();
                         current = new JWKSet(keys);
@@ -81,55 +90,87 @@ public class AuthorizationServerConfig {
     }
 
     @Bean
-    AuthorizationServerSettings authorizationServerSettings(@Value("${identity.oauth2.issuer}") String issuer) {
-        return AuthorizationServerSettings.builder().issuer(issuer).build();
+    AuthorizationServerSettings authorizationServerSettings(IdentityProperties properties) {
+        return AuthorizationServerSettings.builder().issuer(properties.oauth2().issuer()).build();
     }
 
     @Bean
-    OAuth2TokenCustomizer<JwtEncodingContext> identityTokenCustomizer(IdentityUserRoleRepository userRoles, SecurityAuditService audit, ApplicationAuthenticationSessionRepository sessions, Clock clock) {
-        return context -> {
-            Authentication authentication = context.getPrincipal();
-            if (!(authentication.getPrincipal() instanceof UserDetails principal)
-                    || !(authentication.getDetails() instanceof String details)) return;
-            UUID identityUserId = UUID.fromString(principal.getUsername());
-            String[] values = details.split(":", -1);
-            if (values.length != 4) throw invalidGrant();
-            UUID accountId = parseUuid(values[0]);
-            UUID applicationId = parseUuid(values[1]);
-            String authenticationMethod = values[2];
-            UUID sessionId = parseUuid(values[3]);
-            String appCode = sessions.findActiveTokenApplicationCode(sessionId, accountId, identityUserId,
-                    applicationId, authenticationMethod, context.getRegisteredClient().getClientId(), Instant.now(clock)).orElse(null);
-            if (appCode == null) {
-                audit.recordSystem(AuditEventType.TOKEN_ISSUANCE, AuditOutcome.DENIED, identityUserId, accountId, applicationId, "oauth-token-account-session-unavailable");
-                throw new org.springframework.security.oauth2.core.OAuth2AuthenticationException(new org.springframework.security.oauth2.core.OAuth2Error("invalid_grant"));
-            }
-            boolean accessToken = OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType());
-            context.getClaims()
-                    .subject(identityUserId.toString())
-                    .claim("acct_id", accountId.toString())
-                    .claim("app", appCode)
-                    .claim("amr", new java.util.ArrayList<>(java.util.Collections.singletonList(
-                            authenticationMethod.equalsIgnoreCase(com.savannah.identity.IdentityConstants.GOOGLE_OIDC) ? "federated" : "pwd")));
-            if (accessToken) {
-                context.getClaims().audience(new java.util.ArrayList<>(java.util.Collections.singletonList(
-                        appCode.toLowerCase(java.util.Locale.ROOT) + "-api")));
-                context.getClaims()
-                        .claim("client_id", context.getRegisteredClient().getClientId())
-                        .claim("scope", new java.util.LinkedHashSet<>(context.getAuthorizedScopes()));
-                if (com.savannah.identity.IdentityConstants.IDENTITY_CONSOLE.equals(appCode)) {
-                    java.util.List<String> authorities = userRoles.findRoleCodesByIdentityUserId(identityUserId);
-                    context.getClaims().claim("roles", authorities);
-                }
-                audit.recordSystem(AuditEventType.TOKEN_ISSUANCE, AuditOutcome.SUCCESS, identityUserId, accountId, applicationId, "oauth-access-token-issued");
-            } else {
-                context.getClaims()
-                        .claim("azp", context.getRegisteredClient().getClientId())
-                        .audience(new java.util.ArrayList<>(java.util.Collections.singletonList(
-                                context.getRegisteredClient().getClientId())));
-            }
-        };
+    @Profile({"uat", "prod"})
+    JwtSigningProvider googleCloudKmsJwtSigningProvider(IdentityProperties properties) {
+        var kms = properties.jwt().kms();
+        return new GoogleCloudKmsJwtSigningProvider(kms.baseUrl(), kms.keyVersion(), kms.previousKeyVersions());
     }
+
+    @Bean
+    ApplicationUrlValidator applicationUrlValidator(IdentityProperties properties) {
+        return new DefaultApplicationUrlValidator(properties.applicationUrls().requireHttps());
+    }
+
+    @Bean
+    OAuth2TokenCustomizer<JwtEncodingContext> identityTokenCustomizer(IdentityUserRoleRepository userRoles,
+            SecurityAuditService audit, ApplicationAuthenticationSessionRepository sessions, Clock clock) {
+        return context -> customizeClaims(context, userRoles, audit, sessions, clock);
+    }
+
+    private void customizeClaims(JwtEncodingContext context, IdentityUserRoleRepository userRoles,
+            SecurityAuditService audit, ApplicationAuthenticationSessionRepository sessions, Clock clock) {
+        TokenSubject subject = tokenSubject(context, audit, sessions, clock);
+        if (subject == null) return;
+        context.getClaims().subject(subject.userId().toString())
+                .claim(IdentityConstants.CLAIM_ACCOUNT_ID, subject.accountId().toString())
+                .claim(IdentityConstants.CLAIM_APP, subject.appCode())
+                .claim(IdentityConstants.CLAIM_AMR, new ArrayList<>(Collections.singletonList(
+                        subject.method().equalsIgnoreCase(IdentityConstants.GOOGLE_OIDC) ? "federated" : "pwd")));
+        if (OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType()))
+            accessClaims(context, userRoles, audit, subject);
+        else idClaims(context);
+    }
+
+    private TokenSubject tokenSubject(JwtEncodingContext context, SecurityAuditService audit,
+            ApplicationAuthenticationSessionRepository sessions, Clock clock) {
+        Authentication authentication = context.getPrincipal();
+        if (!(authentication.getPrincipal() instanceof UserDetails principal)
+                || !(authentication.getDetails() instanceof String details)) return null;
+        UUID userId = UUID.fromString(principal.getUsername());
+        String[] values = details.split(":", -1);
+        if (values.length != 4) throw invalidGrant();
+        UUID accountId = parseUuid(values[0]);
+        UUID applicationId = parseUuid(values[1]);
+        String appCode = sessions.findActiveTokenApplicationCode(parseUuid(values[3]), accountId, userId,
+                applicationId, values[2], context.getRegisteredClient().getClientId(), Instant.now(clock)).orElse(null);
+        requireTokenApplication(appCode, audit, userId, accountId, applicationId);
+        return new TokenSubject(userId, accountId, applicationId, values[2], appCode);
+    }
+
+    private void requireTokenApplication(String appCode, SecurityAuditService audit, UUID userId, UUID accountId,
+            UUID applicationId) {
+        if (appCode == null) {
+            audit.recordSystem(AuditEventType.TOKEN_ISSUANCE, AuditOutcome.DENIED, userId, accountId,
+                    applicationId, "oauth-token-account-session-unavailable");
+            throw invalidGrant();
+        }
+    }
+
+    private void accessClaims(JwtEncodingContext context, IdentityUserRoleRepository userRoles,
+            SecurityAuditService audit, TokenSubject subject) {
+        context.getClaims().audience(new ArrayList<>(Collections.singletonList(
+                subject.appCode().toLowerCase(Locale.ROOT) + "-api")));
+        context.getClaims().claim(IdentityConstants.CLAIM_CLIENT_ID, context.getRegisteredClient().getClientId())
+                .claim("scope", new LinkedHashSet<>(context.getAuthorizedScopes()));
+        if (IdentityConstants.IDENTITY_CONSOLE.equals(subject.appCode())) {
+            List<String> authorities = userRoles.findRoleCodesByIdentityUserId(subject.userId());
+            context.getClaims().claim(IdentityConstants.CLAIM_ROLES, authorities);
+        }
+        audit.recordSystem(AuditEventType.TOKEN_ISSUANCE, AuditOutcome.SUCCESS, subject.userId(),
+                subject.accountId(), subject.applicationId(), "oauth-access-token-issued");
+    }
+
+    private void idClaims(JwtEncodingContext context) {
+        context.getClaims().claim(IdentityConstants.CLAIM_AZP, context.getRegisteredClient().getClientId())
+                .audience(new ArrayList<>(Collections.singletonList(context.getRegisteredClient().getClientId())));
+    }
+
+    private record TokenSubject(UUID userId, UUID accountId, UUID applicationId, String method, String appCode) { }
 
     private static UUID parseUuid(String value) {
         try {
@@ -139,9 +180,9 @@ public class AuthorizationServerConfig {
         }
     }
 
-    private static org.springframework.security.oauth2.core.OAuth2AuthenticationException invalidGrant() {
-        return new org.springframework.security.oauth2.core.OAuth2AuthenticationException(
-                new org.springframework.security.oauth2.core.OAuth2Error("invalid_grant"));
+    private static OAuth2AuthenticationException invalidGrant() {
+        return new OAuth2AuthenticationException(
+                new OAuth2Error("invalid_grant"));
     }
 
     @Bean
@@ -152,19 +193,19 @@ public class AuthorizationServerConfig {
     @Bean
     JdbcOperations authorizationJdbcOperations(JdbcTemplate jdbcTemplate) {
         Pattern tables = Pattern.compile("(?i)\\b(oauth2_registered_client|oauth2_authorization_consent|oauth2_authorization)\\b");
-        return (JdbcOperations) Proxy.newProxyInstance(JdbcOperations.class.getClassLoader(), new Class<?>[]{JdbcOperations.class}, (proxy, method, args) -> {
-            Object[] rewritten = args;
-            if (args != null && args.length > 0 && args[0] instanceof String sql) {
-                rewritten = args.clone();
-                rewritten[0] = tables.matcher(sql)
-                        .replaceAll(match -> match.group().toUpperCase(java.util.Locale.ROOT));
-            }
-            try {
-                return method.invoke(jdbcTemplate, rewritten);
-            } catch (InvocationTargetException e) {
-                throw e.getCause();
-            }
-        });
+        return (JdbcOperations) Proxy.newProxyInstance(JdbcOperations.class.getClassLoader(),
+                new Class<?>[]{JdbcOperations.class},
+                (proxy, method, args) -> invokeJdbc(jdbcTemplate, tables, method, args));
+    }
+
+    private Object invokeJdbc(JdbcTemplate jdbcTemplate, Pattern tables, Method method, Object[] args) throws Throwable {
+        Object[] rewritten = args;
+        if (args != null && args.length > 0 && args[0] instanceof String sql) {
+            rewritten = args.clone();
+            rewritten[0] = tables.matcher(sql).replaceAll(match -> match.group().toUpperCase(Locale.ROOT));
+        }
+        try { return method.invoke(jdbcTemplate, rewritten); }
+        catch (InvocationTargetException e) { throw e.getCause(); }
     }
 
     @Bean
@@ -173,7 +214,7 @@ public class AuthorizationServerConfig {
     }
 
     @Bean
-    @org.springframework.context.annotation.Primary
+    @Primary
     RegisteredClientRepository registeredClientRepository(JdbcRegisteredClientRepository jdbc,
             ApplicationOauthClientRepository mappings) {
         return new ActiveRegisteredClientRepository(jdbc, mappings);

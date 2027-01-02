@@ -1,6 +1,6 @@
 package com.savannah.identity.security;
+import com.savannah.identity.constant.IdentityConstants;
 
-import java.util.function.Consumer;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
@@ -8,7 +8,7 @@ import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequ
 import jakarta.servlet.http.HttpServletRequest;
 
 public final class GoogleApplicationAuthorizationRequestResolver implements OAuth2AuthorizationRequestResolver {
-    static final String APPLICATION_PARAMETER = "app";
+    static final String APPLICATION_PARAMETER = IdentityConstants.CLAIM_APP;
 
     private final OAuth2AuthorizationRequestResolver delegate;
 

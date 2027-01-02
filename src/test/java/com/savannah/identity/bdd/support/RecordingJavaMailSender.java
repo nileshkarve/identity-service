@@ -30,6 +30,7 @@ public class RecordingJavaMailSender extends JavaMailSenderImpl {
     public void clear() { messages.clear();
      failNext.set(false);
     }
+    public void resetAll() { messages.clear(); history.clear(); failNext.set(false); }
     public boolean activationEmailSent() { return !messages.isEmpty();
     }
     public int messageCount() { return messages.size();

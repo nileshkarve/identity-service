@@ -1,3 +1,4 @@
+@audit @regression
 Feature: Security event and entity revision audit boundaries
   Scenario: Email change writes operational events separately from Envers history
     Given an identity performs an audited email change

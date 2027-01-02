@@ -1,3 +1,4 @@
+@email-change @regression
 Feature: Verified email change
   Scenario: An identity confirms a new email address with a one-time challenge
     Given an authenticated identity requests an email change

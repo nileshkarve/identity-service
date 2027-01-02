@@ -2,55 +2,143 @@ databaseChangeLog:
   - property:
       name: VARCHAR_32
       value: "VARCHAR(32)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: VARCHAR_32
+      value: "VARCHAR2(32 CHAR)"
+      dbms: "oracle"
   - property:
       name: VARCHAR_50
       value: "VARCHAR(50)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: VARCHAR_50
+      value: "VARCHAR2(50 CHAR)"
+      dbms: "oracle"
   - property:
       name: VARCHAR_64
       value: "VARCHAR(64)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: VARCHAR_64
+      value: "VARCHAR2(64 CHAR)"
+      dbms: "oracle"
   - property:
       name: VARCHAR_100
       value: "VARCHAR(100)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: VARCHAR_100
+      value: "VARCHAR2(100 CHAR)"
+      dbms: "oracle"
   - property:
       name: VARCHAR_200
       value: "VARCHAR(200)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: VARCHAR_200
+      value: "VARCHAR2(200 CHAR)"
+      dbms: "oracle"
   - property:
       name: VARCHAR_500
       value: "VARCHAR(500)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: VARCHAR_500
+      value: "VARCHAR2(500 CHAR)"
+      dbms: "oracle"
   - property:
       name: URL_TYPE
       value: "VARCHAR(512)"
-      dbms: "mysql,h2"
+      dbms: "mysql,h2,postgresql"
+  - property:
+      name: URL_TYPE
+      value: "NVARCHAR(512)"
+      dbms: "mssql"
+  - property:
+      name: URL_TYPE
+      value: "VARCHAR2(512 CHAR)"
+      dbms: "oracle"
   - property:
       name: VARCHAR_1000
       value: "VARCHAR(1000)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: VARCHAR_1000
+      value: "VARCHAR2(1000 CHAR)"
+      dbms: "oracle"
   - property:
       name: VARCHAR_160
       value: "VARCHAR(160)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: VARCHAR_160
+      value: "VARCHAR2(160 CHAR)"
+      dbms: "oracle"
   - property:
       name: VARCHAR_255
       value: "VARCHAR(255)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: VARCHAR_255
+      value: "VARCHAR2(255 CHAR)"
+      dbms: "oracle"
   - property:
       name: VARCHAR_320
       value: "VARCHAR(320)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: VARCHAR_320
+      value: "VARCHAR2(320 CHAR)"
+      dbms: "oracle"
   - property:
       name: VARCHAR_2000
       value: "VARCHAR(2000)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: VARCHAR_2000
+      value: "VARCHAR2(2000 CHAR)"
+      dbms: "oracle"
   - property:
       name: VARCHAR_4000
       value: "VARCHAR(4000)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: VARCHAR_4000
+      value: "VARCHAR2(4000 CHAR)"
+      dbms: "oracle"
   - property:
       name: MOBILE_NUMBER
       value: "VARCHAR(16)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: MOBILE_NUMBER
+      value: "VARCHAR2(16 CHAR)"
+      dbms: "oracle"
   - property:
       name: AUDIT_ACTOR_TYPE
       value: "VARCHAR(32)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: AUDIT_ACTOR_TYPE
+      value: "VARCHAR2(32 CHAR)"
+      dbms: "oracle"
   - property:
       name: AUDIT_ACTOR_REFERENCE
       value: "VARCHAR(255)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: AUDIT_ACTOR_REFERENCE
+      value: "VARCHAR2(255 CHAR)"
+      dbms: "oracle"
   - property:
       name: PASSWORD_HASH
       value: "VARCHAR(255)"
+      dbms: "mysql,h2,postgresql,mssql"
+  - property:
+      name: PASSWORD_HASH
+      value: "VARCHAR2(255 CHAR)"
+      dbms: "oracle"
   - property:
       name: INT
       value: "INT"
@@ -60,6 +148,15 @@ databaseChangeLog:
   - property:
       name: TINYINT
       value: "TINYINT"
+      dbms: "mysql,h2,mssql"
+  - property:
+      name: TINYINT
+      value: "SMALLINT"
+      dbms: "postgresql"
+  - property:
+      name: TINYINT
+      value: "NUMBER(3)"
+      dbms: "oracle"
   - property:
       name: DECIMAL_19_4
       value: "DECIMAL(19,4)"

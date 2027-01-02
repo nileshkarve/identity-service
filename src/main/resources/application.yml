@@ -7,10 +7,10 @@ spring:
     deserialization:
       fail-on-unknown-properties: true
   datasource:
-    url: ${DB_URL}
-    username: ${DB_USERNAME:}
+    url: ${DB_URL:${identity.defaults.db-url:}}
+    username: ${DB_USERNAME:${identity.defaults.db-username:}}
     password: ${DB_PASSWORD:}
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    driver-class-name: ${DB_DRIVER:${identity.defaults.db-driver:com.mysql.cj.jdbc.Driver}}
   jpa:
     open-in-view: false
     generate-ddl: false
@@ -51,17 +51,25 @@ spring:
 
 server:
   port: 8081
+  # Picked from environment-specific properties file (application-{env}.yml)
+  # servlet:
+  #   context-path: /dev
   forward-headers-strategy: framework
   error:
     include-message: never
     include-stacktrace: never
 
 identity:
+  # Picked from environment-specific properties file (application-{env}.yml)
+  # defaults:
+  #   db-url: jdbc:h2:mem:identity
   console:
     login-url: ${IDENTITY_CONSOLE_LOGIN_URL:${identity.defaults.console-login-url:http://localhost:3000/login}}
     activation-url: ${IDENTITY_CONSOLE_ACTIVATION_URL:${identity.defaults.console-activation-url:http://localhost:3000/activate}}
     password-reset-url: ${IDENTITY_CONSOLE_PASSWORD_RESET_URL:${identity.defaults.console-password-reset-url:http://localhost:3000/reset-password}}
   application-urls:
+    # Picked from environment-specific properties file (application-{env}.yml)
+    # require-https: true
     require-https: ${IDENTITY_APPLICATION_URLS_REQUIRE_HTTPS:false}
   oauth2:
     issuer: ${IDENTITY_ISSUER_URL:${identity.defaults.issuer:http://localhost:8081}}
@@ -73,7 +81,18 @@ identity:
   app-session:
     hmac-key: ${IDENTITY_APP_SESSION_HMAC_KEY:}
     ttl: ${IDENTITY_APP_SESSION_TTL:PT8H}
+  email-change:
+    base-url: ${IDENTITY_EMAIL_CHANGE_BASE_URL:${identity.activation.base-url}}
+  password:
+    reset-base-url: ${IDENTITY_PASSWORD_RESET_BASE_URL:${identity.activation.base-url}}
+    reset-ttl: ${IDENTITY_PASSWORD_RESET_TTL:PT15M}
+    lock-threshold: ${IDENTITY_PASSWORD_LOCK_THRESHOLD:5}
+    base-lock-duration: ${IDENTITY_PASSWORD_BASE_LOCK_DURATION:PT1M}
+  challenge:
+    account-link-ttl: ${IDENTITY_CHALLENGE_ACCOUNT_LINK_TTL:PT15M}
+    email-change-ttl: ${IDENTITY_CHALLENGE_EMAIL_CHANGE_TTL:PT30M}
   idempotency:
+    lease: ${IDENTITY_IDEMPOTENCY_LEASE:PT2M}
     hmac-key: ${IDENTITY_IDEMPOTENCY_HMAC_KEY:}
   oidc:
     google:
@@ -83,14 +102,16 @@ identity:
   activation:
     token-ttl: PT24H
     resend-cooldown: PT1M
-    base-url: ${IDENTITY_ACTIVATION_BASE_URL:}
+    base-url: ${IDENTITY_ACTIVATION_BASE_URL:${identity.defaults.activation-base-url:}}
   db:
+    # Picked from environment-specific properties file (application-{env}.yml)
+    # provider: h2
     provider: auto
   jwt:
     local:
-      private-key-path: ${IDENTITY_JWT_PRIVATE_KEY_PATH:}
-      public-key-path: ${IDENTITY_JWT_PUBLIC_KEY_PATH:}
-      previous-public-key-paths: ${IDENTITY_JWT_PREVIOUS_PUBLIC_KEY_PATHS:}
+      private-key-path: ${IDENTITY_JWT_PRIVATE_KEY_PATH:${identity.defaults.jwt-private-key-path:}}
+      public-key-path: ${IDENTITY_JWT_PUBLIC_KEY_PATH:${identity.defaults.jwt-public-key-path:}}
+      previous-public-key-paths: ${IDENTITY_JWT_PREVIOUS_PUBLIC_KEY_PATHS:${identity.defaults.jwt-previous-public-key-paths:}}
     kms:
       base-url: ${IDENTITY_KMS_BASE_URL:https://cloudkms.googleapis.com}
       key-version: ${IDENTITY_KMS_KEY_VERSION:${identity.defaults.kms-key-version:}}
@@ -114,4 +135,6 @@ springdoc:
   api-docs:
     path: /v3/api-docs
   swagger-ui:
+    # Picked from environment-specific properties file (application-{env}.yml)
+    # enabled: true
     path: /swagger-ui.html

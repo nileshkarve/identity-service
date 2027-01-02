@@ -1,3 +1,4 @@
+@security @edge-cases @regression
 Feature: Target application security boundaries
 
   Scenario: Browser authorization requires a target session
@@ -40,11 +41,14 @@ Feature: Target application security boundaries
       | DISABLED |
       | LOCKED   |
 
-  Scenario: Google requires application context
-    When Google initiation is requested with application ""
-    Then Google initiation returns invalid application status 400
-    When Google initiation is requested with application "UNKNOWN_APP"
-    Then Google initiation returns invalid application status 404
+  Scenario Outline: Google requires application context
+    When Google initiation is requested with application "<application>"
+    Then Google initiation returns invalid application status <status>
+
+    Examples:
+      | application | status |
+      |             | 400    |
+      | UNKNOWN_APP | 404    |
 
   Scenario: Disabled Google redirects to the target
     Given a target application for edge flows
@@ -57,7 +61,7 @@ Feature: Target application security boundaries
     When the target BFF registers the user
     Then the target activation email is sent
     When the activation cooldown has elapsed and the target BFF registers again
-    When the activation is resent for the target
+    And the activation is resent for the target
     Then the target resend email contains its activation URL
 
   Scenario: Reset uses target URL
@@ -109,4 +113,6 @@ Feature: Target application security boundaries
     Then inactive Google initiation returns an invalid application problem
 
   Scenario: HTTPS-only application URLs
+    Given HTTPS-only application URL validation is enabled
+    When an HTTP application URL is validated
     Then HTTPS-only application URL validation rejects HTTP

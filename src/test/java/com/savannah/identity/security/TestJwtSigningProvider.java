@@ -1,4 +1,5 @@
 package com.savannah.identity.security;
+import com.savannah.identity.constant.IdentityConstants;
 
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -24,7 +25,7 @@ public class TestJwtSigningProvider implements JwtSigningProvider {
 
     public TestJwtSigningProvider() {
         try {
-            KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+            KeyPairGenerator generator = KeyPairGenerator.getInstance(IdentityConstants.RSA);
             generator.initialize(3072);
             KeyPair current = generator.generateKeyPair();
             KeyPair previous = generator.generateKeyPair();
@@ -58,8 +59,8 @@ public class TestJwtSigningProvider implements JwtSigningProvider {
 
     private static byte[] sign(byte[] input, RSAPrivateKey key) {
         try {
-            Signature signature = Signature.getInstance("RSASSA-PSS");
-            signature.setParameter(new PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1));
+            Signature signature = Signature.getInstance(IdentityConstants.RSASSA_PSS);
+            signature.setParameter(new PSSParameterSpec(IdentityConstants.SHA_256, IdentityConstants.MGF1, MGF1ParameterSpec.SHA256, 32, 1));
             signature.initSign(key);
             signature.update(input);
             return signature.sign();

@@ -1,4 +1,5 @@
 package com.savannah.identity.entity;
+import lombok.ToString;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
@@ -10,7 +11,13 @@ import org.hibernate.type.SqlTypes;
 import org.hibernate.envers.*;
 @Entity @Table(name="IDENTITY_CHALLENGE") @Audited @AuditOverride(forClass=BaseEntity.class) @AuditTable(value="IDENTITY_CHALLENGE_AUDIT")
 @Getter @NoArgsConstructor(access=AccessLevel.PROTECTED)
+@ToString(onlyExplicitlyIncluded = true)
 public class IdentityChallenge extends BaseEntity {
+    @Version
+    @NotAudited
+    @Column(name = "VERSION", nullable = false)
+    private long version;
+
     @JdbcTypeCode(SqlTypes.BINARY) @Column(name="IDENTITY_USER_ID",nullable=false) private UUID identityUserId;
     @JdbcTypeCode(SqlTypes.BINARY) @Column(name="APPLICATION_ACCOUNT_ID") private UUID applicationAccountId;
     @Enumerated(EnumType.STRING) @Column(name="PURPOSE",nullable=false) private ChallengePurpose purpose;

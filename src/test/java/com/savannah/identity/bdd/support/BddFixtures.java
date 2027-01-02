@@ -1,4 +1,5 @@
 package com.savannah.identity.bdd.support;
+import com.savannah.identity.constant.IdentityConstants;
 
 import com.google.auth.oauth2.AccessToken;
 import com.google.auth.oauth2.GoogleCredentials;
@@ -18,9 +19,6 @@ import com.savannah.identity.repository.ApplicationRepository;
 import com.savannah.identity.repository.IdentityUserRepository;
 import com.savannah.identity.security.GoogleCloudKmsJwtSigningProvider;
 import com.savannah.identity.service.ApplicationService;
-import java.net.URI;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
@@ -39,15 +37,14 @@ public class BddFixtures {
     private final PasswordEncoder passwordEncoder;
 
     public BddFixtures(ApplicationRepository applications, ApplicationOauthClientRepository clients,
-            IdentityUserRepository users, ApplicationAccountRepository accounts,
-            ApplicationAccountAuthMethodRepository authMethods,
+            com.savannah.identity.service.AccountAccessService access,
             ApplicationPasswordCredentialRepository credentials, ApplicationService applicationService,
             PasswordEncoder passwordEncoder) {
         this.applications = applications;
         this.clients = clients;
-        this.users = users;
-        this.accounts = accounts;
-        this.authMethods = authMethods;
+        this.users = access.users();
+        this.accounts = access.accounts();
+        this.authMethods = access.authMethods();
         this.credentials = credentials;
         this.applicationService = applicationService;
         this.passwordEncoder = passwordEncoder;
@@ -84,23 +81,23 @@ public class BddFixtures {
                 .orElseGet(() -> applications.saveAndFlush(new Application(code, code + " BDD application", appUrl(code, "login"), appUrl(code, "activate"), appUrl(code, "reset-password"))));
         IdentityUser user = users.saveAndFlush(new IdentityUser(email, "BDD Fixture User", null));
         ApplicationAccount account = accounts.saveAndFlush(
-                new ApplicationAccount(user.getId(), application.getId(), ApplicationAccountStatus.ACTIVE));
+                new ApplicationAccount(user.getId(), application.getId(), ApplicationAccountStatus.ACTIVE, Instant.now()));
         authMethods.saveAndFlush(new ApplicationAccountAuthMethod(account.getId(), "PASSWORD", EntityStatus.ACTIVE));
         credentials.saveAndFlush(new ApplicationPasswordCredential(account.getId(),
                 passwordEncoder.encode(rawPassword), Instant.now()));
         return new PasswordAccount(application, user, account, rawPassword);
     }
 
-    public static String appUrl(String code, String path) { return "https://" + code.toLowerCase(java.util.Locale.ROOT).replace('_', '-') + ".savannah.test/" + path; }
+    public static String appUrl(String code, String path) { return BddTestUtils.appUrl(code, path); }
 
     public PasswordAccount createActiveConsolePasswordAccount(String prefix) {
-        Application console = applications.findByCode(com.savannah.identity.IdentityConstants.IDENTITY_CONSOLE)
+        Application console = applications.findByCode(IdentityConstants.IDENTITY_CONSOLE)
                 .orElseThrow(() -> new IllegalStateException("The identity console application was not bootstrapped"));
         String email = uniqueEmail(prefix);
         String rawPassword = "Console-Fixture-Password-2026!";
         IdentityUser user = users.saveAndFlush(new IdentityUser(email, "BDD Console User", null));
         ApplicationAccount account = accounts.saveAndFlush(
-                new ApplicationAccount(user.getId(), console.getId(), ApplicationAccountStatus.ACTIVE));
+                new ApplicationAccount(user.getId(), console.getId(), ApplicationAccountStatus.ACTIVE, Instant.now()));
         authMethods.saveAndFlush(new ApplicationAccountAuthMethod(account.getId(), "PASSWORD", EntityStatus.ACTIVE));
         credentials.saveAndFlush(new ApplicationPasswordCredential(account.getId(),
                 passwordEncoder.encode(rawPassword), Instant.now()));
@@ -108,15 +105,7 @@ public class BddFixtures {
     }
 
     public String extractLinkToken(String message, String parameter) {
-        String link = message.lines().filter(line -> line.startsWith("http")).findFirst().orElseThrow();
-        String query = URI.create(link).getRawQuery();
-        for (String pair : query.split("&")) {
-            String[] values = pair.split("=", 2);
-            if (URLDecoder.decode(values[0], StandardCharsets.UTF_8).equals(parameter)) {
-                return URLDecoder.decode(values.length == 1 ? "" : values[1], StandardCharsets.UTF_8);
-            }
-        }
-        throw new IllegalArgumentException("Link does not contain " + parameter);
+        return BddTestUtils.extractLinkToken(message, parameter);
     }
 
     public GoogleCloudKmsJwtSigningProvider createKmsProvider() {

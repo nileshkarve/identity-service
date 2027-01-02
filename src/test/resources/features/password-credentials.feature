@@ -1,3 +1,4 @@
+@passwords @security @regression
 Feature: Application password lockout
   Scenario: A password reset changes only the selected application's credential
     Given the same global user has password accounts in Savannah and Personal

@@ -1,3 +1,4 @@
+@oauth @regression
 Feature: OAuth token claims and authorization-code protections
   Scenario: A PKCE authorization code issues app-scoped claims and rotates refresh tokens
     Given an active application account and confidential BFF client

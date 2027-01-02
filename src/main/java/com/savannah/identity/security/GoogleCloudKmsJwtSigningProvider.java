@@ -1,12 +1,11 @@
 package com.savannah.identity.security;
+import com.savannah.identity.util.CryptoUtils;
+import com.savannah.identity.util.RsaKeyUtils;
 
 import com.google.auth.oauth2.GoogleCredentials;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.security.KeyFactory;
-import java.security.MessageDigest;
 import java.security.interfaces.RSAPublicKey;
-import java.security.spec.X509EncodedKeySpec;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -15,18 +14,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 import tools.jackson.databind.json.JsonMapper;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Profile;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
-@Component
-@Profile({"uat", "prod"})
 public class GoogleCloudKmsJwtSigningProvider implements JwtSigningProvider {
     private static final Pattern KEY_VERSION_PATTERN = Pattern.compile(
             "^projects/[^/]+/locations/[^/]+/keyRings/[^/]+/cryptoKeys/[^/]+/cryptoKeyVersions/[^/]+$");
@@ -39,11 +32,8 @@ public class GoogleCloudKmsJwtSigningProvider implements JwtSigningProvider {
     private final List<String> previousKeyVersions;
     private volatile List<JwtVerificationKey> verificationKeys;
 
-    @Autowired
     public GoogleCloudKmsJwtSigningProvider(
-            @Value("${identity.jwt.kms.base-url:https://cloudkms.googleapis.com}") String baseUrl,
-            @Value("${identity.jwt.kms.key-version}") String keyVersion,
-            @Value("${identity.jwt.kms.previous-key-versions:}") String previousKeyVersions) {
+            String baseUrl, String keyVersion, String previousKeyVersions) {
         this(baseUrl, keyVersion, previousKeyVersions, applicationDefaultCredentials());
     }
 
@@ -140,14 +130,7 @@ public class GoogleCloudKmsJwtSigningProvider implements JwtSigningProvider {
             throw new IllegalStateException("KMS public key response is incomplete");
         }
         try {
-            byte[] der = Base64.getMimeDecoder().decode(response.pem()
-                    .replace("-----BEGIN PUBLIC KEY-----", "")
-                    .replace("-----END PUBLIC KEY-----", ""));
-            RSAPublicKey publicKey = (RSAPublicKey) KeyFactory.getInstance("RSA")
-                    .generatePublic(new X509EncodedKeySpec(der));
-            if (publicKey.getModulus().bitLength() < 3072) {
-                throw new IllegalStateException("KMS key must be RSA-3072 or stronger");
-            }
+            RSAPublicKey publicKey = RsaKeyUtils.parsePublicKeyFromPem(response.pem());
             return new JwtVerificationKey(keyId(version), publicKey);
         } catch (Exception ex) {
             throw new IllegalStateException("KMS public key response is invalid", ex);
@@ -165,12 +148,7 @@ public class GoogleCloudKmsJwtSigningProvider implements JwtSigningProvider {
      */
     @Override
     public byte[] sign(byte[] signingInput) {
-        final byte[] digest;
-        try {
-            digest = MessageDigest.getInstance(com.savannah.identity.IdentityConstants.SHA_256).digest(signingInput);
-        } catch (java.security.NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 is unavailable", ex);
-        }
+        final byte[] digest = CryptoUtils.sha256(signingInput);
 
         SignResponse response = requestSignature(digest);
         if (response == null || response.signature() == null || response.signature().isBlank()) {
@@ -187,29 +165,35 @@ public class GoogleCloudKmsJwtSigningProvider implements JwtSigningProvider {
         String responseBody = null;
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
-                responseBody = client.post()
-                        .uri(URI.create(baseUrl + "/v1/" + keyVersion + ":asymmetricSign"))
-                        .headers(headers -> headers.setBearerAuth(accessToken()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("digest", Map.of("sha256", Base64.getEncoder().encodeToString(digest))))
-                        .retrieve()
-                        .body(String.class);
+                responseBody = sendSignatureRequest(digest);
                 break;
             } catch (ResourceAccessException ex) {
-                if (attempt == 1) {
-                    throw new IllegalStateException("KMS signing request failed", ex);
-                }
+                if (attempt == 1) throw new IllegalStateException("KMS signing request failed", ex);
             } catch (RestClientResponseException ex) {
-                int status = ex.getStatusCode().value();
-                boolean retryable = ex.getStatusCode().is5xxServerError() || status == 429;
-                if (!retryable || attempt == 1) {
-                    throw new IllegalStateException("KMS signing request failed with HTTP " + status, ex);
-                }
+                rejectNonRetryable(ex, attempt);
             }
         }
-        if (responseBody == null) {
-            throw new IllegalStateException("KMS signing failed");
-        }
+        return parseSignatureResponse(responseBody);
+    }
+
+    private String sendSignatureRequest(byte[] digest) {
+        return client.post()
+                .uri(URI.create(baseUrl + "/v1/" + keyVersion + ":asymmetricSign"))
+                .headers(headers -> headers.setBearerAuth(accessToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("digest", Map.of("sha256", Base64.getEncoder().encodeToString(digest))))
+                .retrieve().body(String.class);
+    }
+
+    private void rejectNonRetryable(RestClientResponseException ex, int attempt) {
+        int status = ex.getStatusCode().value();
+        boolean retryable = ex.getStatusCode().is5xxServerError() || status == 429;
+        if (!retryable || attempt == 1)
+            throw new IllegalStateException("KMS signing request failed with HTTP " + status, ex);
+    }
+
+    private SignResponse parseSignatureResponse(String responseBody) {
+        if (responseBody == null) throw new IllegalStateException("KMS signing failed");
         try {
             return jsonMapper.readValue(responseBody, SignResponse.class);
         } catch (tools.jackson.core.JacksonException ex) {

@@ -3,6 +3,8 @@ server:
     context-path: /uat
 
 identity:
+  application-urls:
+    require-https: true
   oauth2:
     console-additional-redirect-uris: ${identity.oauth2.issuer}/swagger-ui/oauth2-redirect.html
   defaults:

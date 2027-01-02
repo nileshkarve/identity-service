@@ -1,4 +1,6 @@
 package com.savannah.identity.security;
+import lombok.RequiredArgsConstructor;
+import com.savannah.identity.constant.IdentityConstants;
 
 import com.savannah.identity.entity.IdentityUser;
 import com.savannah.identity.repository.IdentityUserRepository;
@@ -9,12 +11,11 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class AuthenticatedIdentityResolver {
     private final IdentityUserRepository users;
 
-    public AuthenticatedIdentityResolver(IdentityUserRepository users) {
-        this.users = users;
-    }
+    
 
     /**
      * Resolves the global identity represented by a Spring Security authentication.
@@ -41,7 +42,11 @@ public class AuthenticatedIdentityResolver {
             }
             return new Identity(userId, email);
         }
-        return users.findByEmail(authentication.getName())
+        return resolveByName(authentication.getName());
+    }
+
+    private Identity resolveByName(String name) {
+        return users.findByEmail(name)
                 .map(user -> new Identity(user.getId(), user.getEmail()))
                 .orElseThrow(() -> new AccessDeniedException("Authenticated identity was not found"));
     }
@@ -67,7 +72,7 @@ public class AuthenticatedIdentityResolver {
             throw new AccessDeniedException("Authenticated client required");
         }
         if (authentication.getPrincipal() instanceof Jwt jwt) {
-            String clientId = jwt.getClaimAsString("client_id");
+            String clientId = jwt.getClaimAsString(IdentityConstants.CLAIM_CLIENT_ID);
             if (clientId != null && !clientId.isBlank()) return clientId;
             if (jwt.getSubject() != null && !jwt.getSubject().isBlank()) return jwt.getSubject();
         }

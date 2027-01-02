@@ -1,4 +1,6 @@
 package com.savannah.identity.entity;
+import jakarta.persistence.Version;
+import lombok.ToString;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,7 +17,12 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "APPLICATION_LOGIN_RATE_LIMIT")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@ToString(onlyExplicitlyIncluded = true)
 public class ApplicationLoginRateLimit extends BaseEntity {
+    @Version
+    @Column(name = "VERSION", nullable = false)
+    private long version;
+
 
     @JdbcTypeCode(SqlTypes.BINARY)
     @Column(name = "APPLICATION_ACCOUNT_ID", nullable = false)
