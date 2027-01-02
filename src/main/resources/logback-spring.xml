@@ -6,18 +6,25 @@
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder><pattern>${LOG_PATTERN}</pattern></encoder>
     </appender>
-    <appender name="ROLLING_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <file>logs/identity-service.log</file>
-        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
-            <fileNamePattern>logs/identity-service.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
-            <maxFileSize>10GB</maxFileSize>
-            <maxHistory>30</maxHistory>
-            <totalSizeCap>50GB</totalSizeCap>
-        </rollingPolicy>
-        <encoder><pattern>${LOG_PATTERN}</pattern></encoder>
-    </appender>
-    <root level="INFO">
-        <appender-ref ref="CONSOLE"/>
-        <appender-ref ref="ROLLING_FILE"/>
-    </root>
+    <springProfile name="!dev &amp; !prod">
+        <appender name="ROLLING_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <file>logs/identity-service.log</file>
+            <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+                <fileNamePattern>logs/identity-service.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+                <maxFileSize>10GB</maxFileSize>
+                <maxHistory>30</maxHistory>
+                <totalSizeCap>50GB</totalSizeCap>
+            </rollingPolicy>
+            <encoder><pattern>${LOG_PATTERN}</pattern></encoder>
+        </appender>
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="ROLLING_FILE"/>
+        </root>
+    </springProfile>
+    <springProfile name="dev | prod">
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+        </root>
+    </springProfile>
 </configuration>
