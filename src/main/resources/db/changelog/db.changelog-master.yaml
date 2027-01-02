@@ -15,3 +15,9 @@ databaseChangeLog:
       file: db/changelog/006-app-auth-session.yaml
   - include:
       file: db/changelog/007-spring-oauth2-tables.yaml
+  - include:
+      file: db/changelog/008-google-state.yaml
+  - include:
+      file: db/changelog/009-expiry-indexes.yaml
+  - include:
+      file: db/changelog/010-mail-outbox.yaml

@@ -25,7 +25,7 @@ public class OpenApiSteps {
     @Then("the OpenAPI response contains the BDD issuer and OAuth security schemes")
     public void verifyOpenApi() {
         assertThat(scenario().status).isEqualTo(200);
-        assertThat(scenario().document).contains("http://localhost:8081/bdd", "BearerAuth", "IdentityOAuth",
+        assertThat(scenario().document).contains("https://localhost:8081/bdd", "BearerAuth", "IdentityOAuth",
                 "BffClientOAuth", "BasicAuth", "identity:console");
         assertThat(scenario().document).contains("/api/v1/public/password-resets", "BffClientOAuth");
     }

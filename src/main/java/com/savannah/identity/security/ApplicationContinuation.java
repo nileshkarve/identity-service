@@ -12,7 +12,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Locale;
-import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -21,12 +20,10 @@ public class ApplicationContinuation {
     private static final String PATH = "/oauth2/authorize?";
     private final byte[] key;
     private final Clock clock;
-    private final boolean secure;
 
-    public ApplicationContinuation(Clock clock, Environment environment, IdentityProperties properties) {
+    public ApplicationContinuation(Clock clock, IdentityProperties properties) {
         this.key = CryptoUtils.decodeBase64Key(properties.appSession().hmacKey(), 32, "IDENTITY_APP_SESSION_HMAC_KEY");
         this.clock = clock;
-        this.secure = !environment.matchesProfiles("local", "bdd");
     }
 
     public void save(HttpServletRequest request,HttpServletResponse response, String code, String query) {
@@ -66,7 +63,7 @@ public class ApplicationContinuation {
     private String name(String code) { return IdentityConstants.COOKIE_APP_CONTINUATION_PREFIX + code.toUpperCase(Locale.ROOT); }
 
     private void cookie(HttpServletRequest request, HttpServletResponse response, String code, String value, Duration age) {
-        CookieUtils.addHttpOnlyLaxCookie(request, response, name(code), value, secure, age);
+        CookieUtils.addHttpOnlyLaxCookie(request, response, name(code), value, request.isSecure(), age);
     }
 
     private String sign(String value) {

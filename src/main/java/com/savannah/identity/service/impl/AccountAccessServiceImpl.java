@@ -1,6 +1,7 @@
 package com.savannah.identity.service.impl;
 
 import com.savannah.identity.service.AccountAccessService;
+import com.savannah.identity.repository.ApplicationAuthenticationSessionRepository;
 import com.savannah.identity.repository.ApplicationAccountAuthMethodRepository;
 import com.savannah.identity.repository.ApplicationAccountRepository;
 import com.savannah.identity.repository.ApplicationOauthClientRepository;
@@ -25,6 +26,14 @@ public class AccountAccessServiceImpl implements AccountAccessService {
     private final ApplicationAccountAuthMethodRepository authMethods;
     private final ApplicationPasswordCredentialRepository credentials;
     private final ApplicationOauthClientRepository clients;
+    private final ApplicationAuthenticationSessionRepository sessions;
+
+    @Override
+    @Transactional
+    public void revokeSessions(UUID accountId, java.time.Instant now) {
+        sessions.revokeForAccount(accountId, now);
+    }
+
     public IdentityUserRepository users() { return users; }
     public ApplicationRepository applications() { return applications; }
     public ApplicationAccountRepository accounts() { return accounts; }

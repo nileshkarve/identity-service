@@ -1,32 +1,40 @@
 server:
   servlet:
-    context-path: /prod
+    context-path: /
+  ssl:
+    enabled: false
+  request:
+    header:
+      forwarded:
+        strategy: framework
+        naming: x-forwarded
+        use-prefix: true
+  tomcat:
+    servlet:
+      use-relative-redirects: false
+
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:4}
+      minimum-idle: ${DB_POOL_MIN_IDLE:1}
+      connection-timeout: 10000
+      idle-timeout: 300000
+      max-lifetime: 600000
 
 identity:
   application-urls:
     require-https: true
-  oauth2:
-    console-additional-redirect-uris: ""
-  defaults:
-    issuer: https://identity.savannah.com/prod
-    db-url: jdbc:mysql://identity-prod-db:3306/identity-service?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC
-    db-username: identity-service
-    db-driver: com.mysql.cj.jdbc.Driver
-    console-redirect-uri: https://identity-console.savannah.com/oauth/callback
-    activation-base-url: https://identity.savannah.com/prod/activate
-    console-login-url: https://identity-console.savannah.com/login
-    console-activation-url: https://identity-console.savannah.com/activate
-    console-password-reset-url: https://identity-console.savannah.com/reset-password
-    jwt-private-key-path: ""
-    jwt-public-key-path: ""
-    jwt-previous-public-key-paths: ""
-    kms-key-version: ""
-    kms-previous-key-versions: ""
   db:
     provider: mysql
 
+management:
+  endpoint:
+    health:
+      show-details: never
+
 springdoc:
-  swagger-ui:
-    enabled: false
   api-docs:
+    enabled: false
+  swagger-ui:
     enabled: false

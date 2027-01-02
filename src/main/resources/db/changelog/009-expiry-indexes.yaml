@@ -1,0 +1,23 @@
+databaseChangeLog:
+  - changeSet:
+      id: 009-expiry-indexes
+      author: identity
+      changes:
+        - createIndex:
+            tableName: IDENTITY_CHALLENGE
+            indexName: IX_CHALLENGE_EXP
+            columns:
+              - column:
+                  name: EXPIRES_AT
+        - createIndex:
+            tableName: IDEMPOTENCY_RECORD
+            indexName: IX_IDEMP_UPDATED
+            columns:
+              - column:
+                  name: UPDATED_AT
+        - createIndex:
+            tableName: APPLICATION_LOGIN_RATE_LIMIT
+            indexName: IX_LOGIN_WINDOW
+            columns:
+              - column:
+                  name: WINDOW_STARTED_AT

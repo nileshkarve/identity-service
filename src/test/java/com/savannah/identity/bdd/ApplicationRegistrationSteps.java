@@ -26,14 +26,20 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.time.Instant;
-import org.springframework.mail.MailSendException;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import java.util.Map;
 
 public class ApplicationRegistrationSteps {
-    public ApplicationRegistrationSteps(com.savannah.identity.bdd.support.ApplicationRegistrationStepsDependencies.Group0 group0, com.savannah.identity.bdd.support.ApplicationRegistrationStepsDependencies.Group1 group1) {
+    private final org.springframework.transaction.PlatformTransactionManager manager;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    public ApplicationRegistrationSteps(org.springframework.transaction.PlatformTransactionManager manager,
+            org.springframework.jdbc.core.JdbcTemplate jdbc, com.savannah.identity.bdd.support.ApplicationRegistrationStepsDependencies.Group0 group0, com.savannah.identity.bdd.support.ApplicationRegistrationStepsDependencies.Group1 group1) {
+        this.manager = manager;
+        this.jdbc = jdbc;
         this.context = group0.context();
         this.applications = group0.applications();
         this.clients = group0.clients();
@@ -87,6 +93,52 @@ public class ApplicationRegistrationSteps {
         scenario().conflict = false;
     }
 
+    @When("the registration transaction rolls back after preparing the receipt")
+    public void rollbackReceipt() {
+        var transaction = new org.springframework.transaction.support.TransactionTemplate(manager);
+        transaction.executeWithoutResult(status -> {
+            submitRegistration();
+            status.setRollbackOnly();
+        });
+    }
+
+    @Then("the account, queued delivery, and registration success roll back together")
+    public void verifyAtomicRollback() {
+        assertThat(users.findByEmail(scenario().email)).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MAIL_OUTBOX WHERE STATUS = 'PENDING'", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM IDEMPOTENCY_RECORD WHERE STATUS = 'COMPLETED'", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM IDENTITY_AUDIT_EVENT "
+                + "WHERE EVENT_TYPE = 'REGISTRATION' AND OUTCOME = 'SUCCESS'", Integer.class)).isZero();
+        assertThat(mail.messageCount()).isZero();
+    }
+
+    @When("two workers submit the identical registration together")
+    public void simultaneousRegistration() throws Exception {
+        var gate = new java.util.concurrent.CyclicBarrier(2);
+        State input = scenario();
+        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = executor.submit(() -> registerAtBarrier(gate, input));
+            var second = executor.submit(() -> registerAtBarrier(gate, input));
+            var left = first.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            var right = second.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            input.result = left == null ? right : left;
+            assertThat(input.result).isNotNull();
+            if (right != null) assertThat(right).isEqualTo(input.result);
+        }
+        replayRegistration();
+    }
+
+    private ApplicationAccountRegistrationService.RegistrationResult registerAtBarrier(
+            java.util.concurrent.CyclicBarrier gate, State input) throws Exception {
+        gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+        try {
+            return registrations.register(input.clientId, input.idempotencyKey,
+                    new com.savannah.identity.dto.RegistrationRequest(input.email, "Registration User", null, "PASSWORD"));
+        } catch (com.savannah.identity.service.IdempotencyConflictException inProgress) {
+            return null;
+        }
+    }
+
     @When("the BFF submits a passwordless registration")
     public void submitRegistration() {
         scenario().result = registrations.register(scenario().clientId, scenario().idempotencyKey,
@@ -96,8 +148,29 @@ public class ApplicationRegistrationSteps {
     @Then("the application account is pending and one activation email was sent")
     public void pendingWithEmail() {
         assertThat(scenario().result.status()).isEqualTo(202);
-        assertThat(scenario().result.body()).contains("PENDING_VERIFICATION", "activationEmailSent", "true");
+        assertThat(scenario().result.body()).contains("PENDING_VERIFICATION", "deliveryStatus", "PENDING");
         assertThat(mail.messageCount()).isEqualTo(1);
+    }
+
+    @When("the delivery worker recovers a claim abandoned after SMTP acceptance")
+    public void recoverAbandonedDelivery() {
+        var original = jdbc.queryForMap("SELECT ID, PAYLOAD FROM MAIL_OUTBOX WHERE STATUS = 'PENDING'");
+
+        assertThat(mail.messageCount()).isOne();
+        scenario().originalMessage = mail.latestMessage().getText();
+        int restored = jdbc.update("UPDATE MAIL_OUTBOX SET STATUS = 'PENDING', OWNER_ID = ?, PAYLOAD = ?, "
+                        + "AVAILABLE_AT = ? WHERE ID = ? AND STATUS = 'DELIVERED'", UUID.randomUUID().toString(),
+                original.get("PAYLOAD"), java.sql.Timestamp.from(java.time.Instant.EPOCH), original.get("ID"));
+        assertThat(restored).isOne();
+    }
+
+    @Then("both deliveries contain the same one-time challenge and the receipt replays")
+    public void duplicateDelivery() {
+        String first = scenario().originalMessage;
+        assertThat(mail.messageCount()).isEqualTo(2);
+        assertThat(first.equals(mail.latestMessage().getText())).as("same one-time link").isTrue();
+        replayRegistration();
+        assertThat(mail.messageCount()).isEqualTo(2);
     }
 
     @When("the same registration is retried with the same idempotency key")
@@ -145,15 +218,21 @@ public class ApplicationRegistrationSteps {
     @When("the BFF registration email delivery fails")
     public void registrationEmailFails() {
         mail.failNextSend();
-        assertThatThrownBy(() -> registrations.register(scenario().clientId, scenario().idempotencyKey,
-                new com.savannah.identity.dto.RegistrationRequest(scenario().email, "Registration User", null, "PASSWORD")))
-                .isInstanceOf(MailSendException.class);
+        scenario().result = registrations.register(scenario().clientId, scenario().idempotencyKey,
+                new com.savannah.identity.dto.RegistrationRequest(scenario().email, "Registration User", null, "PASSWORD"));
     }
 
-    @Then("the failed registration leaves no global user or application account")
-    public void assertNoOrphan() {
-        assertThat(users.findByEmail(scenario().email)).isEmpty();
+    @Then("registration remains accepted and delivery is pending retry")
+    public void pendingDelivery() {
+        assertThat(scenario().result.body()).contains("deliveryStatus", "PENDING");
+        assertThat(users.findByEmail(scenario().email)).isPresent();
         assertThat(mail.activationEmailSent()).isFalse();
+        int due = jdbc.update("UPDATE MAIL_OUTBOX SET AVAILABLE_AT = ? WHERE STATUS = 'PENDING' AND ATTEMPTS = 1",
+                java.sql.Timestamp.from(java.time.Instant.EPOCH));
+        assertThat(due).isOne();
+        assertThat(mail.sentTo(scenario().email)).isTrue();
+        assertThat(mail.messageCount()).isOne();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MAIL_OUTBOX WHERE PAYLOAD IS NOT NULL", Integer.class)).isZero();
     }
 
     @When("the activation link sets a password for that account")
@@ -210,6 +289,26 @@ public class ApplicationRegistrationSteps {
         clients.saveAndFlush(new ApplicationOauthClient(application.getId(), id, "CONFIDENTIAL_BFF", "openid,email"));
     }
 
+    @Then("only one simultaneous activation request consumes the challenge")
+    public void simultaneousActivation() throws Exception {
+        String token = tokenFrom(mail.latestMessage().getText());
+        var gate = new java.util.concurrent.CyclicBarrier(2);
+        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var left = executor.submit(() -> activateAtBarrier(gate, token));
+            var right = executor.submit(() -> activateAtBarrier(gate, token));
+            assertThat(java.util.List.of(left.get(30, java.util.concurrent.TimeUnit.SECONDS),
+                    right.get(30, java.util.concurrent.TimeUnit.SECONDS))).containsExactlyInAnyOrder(200, 400);
+        }
+    }
+
+    private int activateAtBarrier(java.util.concurrent.CyclicBarrier gate, String token) throws Exception {
+        var request = client.post().uri("/api/v1/public/activations").headers(h -> BrowserRequests.csrf(client, h))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("token", token, "newPassword", "Savannah-Password-A-123"));
+        gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+        return request.exchange().returnResult(String.class).getStatus().value();
+    }
+
     private String tokenFrom(String body) {
         String query = URI.create(body.lines().filter(line -> line.startsWith("http")).findFirst().orElseThrow()).getRawQuery();
         return URLDecoder.decode(query.substring("token=".length()), StandardCharsets.UTF_8);
@@ -219,6 +318,7 @@ public class ApplicationRegistrationSteps {
     private State scenario() { return context.state(State.class, State::new); }
 
     static class State {
+        String originalMessage;
         String appCode;
         String clientId;
         String email;

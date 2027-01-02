@@ -17,11 +17,6 @@ import jakarta.servlet.DispatcherType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
-import org.springframework.security.web.util.matcher.OrRequestMatcher;
-import org.springframework.security.web.util.matcher.AndRequestMatcher;
-import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
-import org.springframework.security.web.util.matcher.RequestMatcher;
 import com.savannah.identity.security.ApplicationContextFilter;
 import com.savannah.identity.security.GoogleApplicationAuthorizationRequestRepository;
 import com.savannah.identity.security.GoogleApplicationAuthorizationRequestResolver;
@@ -53,8 +48,9 @@ public class IdentitySecurityConfig {
     }
 
     @Bean
-    AuthorizationRequestRepository<OAuth2AuthorizationRequest> googleAuthorizationRequestRepository() {
-        return new GoogleApplicationAuthorizationRequestRepository();
+    AuthorizationRequestRepository<OAuth2AuthorizationRequest> googleAuthorizationRequestRepository(
+            org.springframework.jdbc.core.JdbcOperations jdbcTemplate, java.time.Clock clock, IdentityProperties properties) {
+        return new GoogleApplicationAuthorizationRequestRepository(jdbcTemplate, clock, properties);
     }
 
     @Bean
@@ -64,7 +60,8 @@ public class IdentitySecurityConfig {
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
             Collection<GrantedAuthority> authorities = new ArrayList<>(scopes.convert(jwt));
             Object roles = jwt.getClaims().get(IdentityConstants.CLAIM_ROLES);
-            if (roles instanceof Collection<?> roleNames) {
+            if (IdentityConstants.IDENTITY_CONSOLE.equals(jwt.getClaimAsString(IdentityConstants.CLAIM_APP))
+                    && jwt.getAudience().contains("identity_console-api") && roles instanceof Collection<?> roleNames) {
                 roleNames.stream().filter(String.class::isInstance).map(String.class::cast)
                         .map(role -> new SimpleGrantedAuthority("ROLE_" + role))
                         .forEach(authorities::add);
@@ -80,7 +77,7 @@ public class IdentitySecurityConfig {
         http.userDetailsService(users).cors(Customizer.withDefaults());
         configureCsrf(http);
         configureRequestRules(http);
-        http.httpBasic(Customizer.withDefaults()).formLogin(form -> form.disable())
+        http.formLogin(form -> form.disable())
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
         googleConfigurer.configure(http);
         return http.build();
@@ -89,14 +86,7 @@ public class IdentitySecurityConfig {
     private void configureCsrf(HttpSecurity http) throws Exception {
         http.csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
-                .ignoringRequestMatchers(
-                    request -> request.getRequestURI().startsWith(request.getContextPath()+"/api/v1/public/activations"),
-                    request -> request.getRequestURI().startsWith(request.getContextPath()+"/api/v1/public/password-resets"),
-                    request -> request.getRequestURI().equals(request.getContextPath()+"/api/v1/authentication-sessions"),
-                    request -> {
-                        String authorization=request.getHeader("Authorization");
-                        return authorization!=null && (authorization.startsWith("Basic ") || authorization.startsWith("Bearer "));
-                    }));
+                .ignoringRequestMatchers("/api/v1/public/password-resets", "/api/v1/public/password-resets/complete"));
     }
 
     private void configureRequestRules(HttpSecurity http) throws Exception {
@@ -115,9 +105,9 @@ public class IdentitySecurityConfig {
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
     SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http, ApplicationContextFilter applicationContextFilter) throws Exception {
-        RequestMatcher endpoints = authorizationEndpoints();
-        http.securityMatcher(endpoints)
-                .oauth2AuthorizationServer(server -> server.oidc(Customizer.withDefaults()))
+        http.oauth2AuthorizationServer(config -> config.oidc(Customizer.withDefaults()));
+        var server = http.getConfigurer(org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer.class);
+        http.securityMatcher(server.getEndpointsMatcher())
                 .cors(Customizer.withDefaults())
                 .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
                 .oauth2ResourceServer(resource -> resource.jwt(Customizer.withDefaults()))
@@ -125,15 +115,4 @@ public class IdentitySecurityConfig {
         return http.build();
     }
 
-    private RequestMatcher authorizationEndpoints() {
-        RequestMatcher oauthLoginStart = request -> request.getRequestURI()
-                .startsWith(request.getContextPath() + "/oauth2/authorization/");
-        RequestMatcher endpoints = new AndRequestMatcher(new OrRequestMatcher(
-                PathPatternRequestMatcher.pathPattern("/oauth2/**"),
-                PathPatternRequestMatcher.pathPattern("/connect/**"),
-                PathPatternRequestMatcher.pathPattern("/userinfo"),
-                PathPatternRequestMatcher.pathPattern("/.well-known/**")),
-                new NegatedRequestMatcher(oauthLoginStart));
-        return endpoints;
-    }
 }

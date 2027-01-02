@@ -1,23 +1,38 @@
 package com.savannah.identity.service.impl;
 import com.savannah.identity.config.IdentityProperties;
-import com.savannah.identity.service.*;
+import com.savannah.identity.service.ApplicationAccountRegistrationService;
+import com.savannah.identity.service.AccountAccessService;
+import com.savannah.identity.service.ChallengeService;
+import com.savannah.identity.service.IdempotencyCoordinator;
+import com.savannah.identity.service.IdempotencyAcquireRaceException;
+import com.savannah.identity.service.IdempotencyConflictException;
+import com.savannah.identity.service.IdentityEmailService;
+import com.savannah.identity.service.RegistrationCooldownException;
+import com.savannah.identity.service.RegistrationFingerprint;
+import com.savannah.identity.service.SecurityAuditService;
 import com.savannah.identity.util.JsonUtils;
 import com.savannah.identity.constant.IdentityConstants;
 
 import com.savannah.identity.dto.RegistrationRequest;
 import lombok.extern.slf4j.Slf4j;
-import com.savannah.identity.entity.*;
-import com.savannah.identity.repository.*;
+import com.savannah.identity.entity.Application;
+import com.savannah.identity.entity.ApplicationAccount;
+import com.savannah.identity.entity.ApplicationAccountAuthMethod;
+import com.savannah.identity.entity.ApplicationAccountStatus;
+import com.savannah.identity.entity.ApplicationOauthClient;
+import com.savannah.identity.entity.AuditEventType;
+import com.savannah.identity.entity.AuditOutcome;
+import com.savannah.identity.entity.ChallengePurpose;
+import com.savannah.identity.entity.EntityStatus;
+import com.savannah.identity.entity.IdentityChallenge;
+import com.savannah.identity.entity.IdentityUser;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.UUID;
 import java.util.Locale;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Slf4j
 @Service
@@ -100,12 +115,13 @@ public class ApplicationAccountRegistrationServiceImpl implements ApplicationAcc
             IdentityUser user = activeUser(normalizedEmail, request, application);
             ApplicationAccount account = accountFor(user, application, now);
             String token = issueChallenge(user, account, now);
+            access.accounts().flush();
             email.send(user.getEmail(), token, application.getActivationUrl());
             audit.recordSystem(AuditEventType.REGISTRATION, AuditOutcome.SUCCESS, user.getId(),
                     account.getId(), application.getId(), "password-registration");
             return committedReceipt(application, account, decision);
         } catch (RuntimeException failure) {
-            idempotency.fail(decision.recordId());
+            idempotency.fail(decision);
             throw failure;
         }
     }
@@ -160,11 +176,8 @@ public class ApplicationAccountRegistrationServiceImpl implements ApplicationAcc
 
     private RegistrationResult committedReceipt(Application application, ApplicationAccount account,
             IdempotencyCoordinator.Decision decision) {
-        String body = JsonUtils.registrationResponse(new RegistrationReceipt(account.getId(), ApplicationAccountStatus.PENDING_VERIFICATION, true));
-        UUID recordId = decision.recordId();
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override public void afterCommit() { idempotency.complete(recordId, 202, body); }
-        });
+        String body = JsonUtils.registrationResponse(new RegistrationReceipt(account.getId(), ApplicationAccountStatus.PENDING_VERIFICATION, "PENDING"));
+        idempotency.complete(decision, 202, body);
         log.info("Registration prepared for application {} account {}", application.getCode(), account.getId());
         return new RegistrationResult(202, body);
     }

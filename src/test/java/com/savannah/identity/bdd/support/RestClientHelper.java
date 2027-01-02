@@ -63,6 +63,6 @@ public class RestClientHelper {
     public URI buildServerUri(String path) {
         String port = environment.getRequiredProperty("local.server.port");
         String contextPath = environment.getProperty("server.servlet.context-path", "");
-        return URI.create("http://localhost:" + port + contextPath + path);
+        return URI.create("https://localhost:" + port + contextPath + path);
     }
 }

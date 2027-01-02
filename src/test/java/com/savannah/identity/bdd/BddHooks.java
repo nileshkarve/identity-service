@@ -29,6 +29,11 @@ public class BddHooks {
         this.context = context;
     }
 
+    @Before(value = "@bootstrap", order = 10)
+    public void bootstrapScenario() {
+        cleanup.resetToBootstrappedState();
+    }
+
     @Before(value = "not @bootstrap", order = 10)
     public void clearCapturedMail() { mail.clear(); }
 

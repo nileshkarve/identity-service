@@ -7,6 +7,12 @@ import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 public class RecordingJavaMailSender extends JavaMailSenderImpl {
+    private final Runnable dispatch;
+
+    public RecordingJavaMailSender(Runnable dispatch) {
+        this.dispatch = dispatch;
+    }
+
     private final List<SimpleMailMessage> messages=new CopyOnWriteArrayList<>();
     private final List<SimpleMailMessage> history=new CopyOnWriteArrayList<>();
     private final AtomicBoolean failNext=new AtomicBoolean(false);
@@ -24,25 +30,34 @@ public class RecordingJavaMailSender extends JavaMailSenderImpl {
     }
     @Override public void send(MimeMessage[] batch) { for(MimeMessage message:batch) send(message);
     }
-    public void failNextSend() { messages.clear();
+    public void failNextSend() {
+        dispatch.run();
+        messages.clear();
      failNext.set(true);
     }
-    public void clear() { messages.clear();
+    public void clear() {
+        dispatch.run();
+        messages.clear();
      failNext.set(false);
     }
     public void resetAll() { messages.clear(); history.clear(); failNext.set(false); }
-    public boolean activationEmailSent() { return !messages.isEmpty();
+    public boolean activationEmailSent() {
+        dispatch.run(); return !messages.isEmpty();
     }
-    public int messageCount() { return messages.size();
+    public int messageCount() {
+        dispatch.run(); return messages.size();
     }
     public boolean sentTo(String recipient) {
+        dispatch.run();
         return history.stream().anyMatch(message -> java.util.Arrays.asList(message.getTo()).contains(recipient));
     }
     public SimpleMailMessage latestMessage() {
+        dispatch.run();
         if(messages.isEmpty()) throw new IllegalStateException("No activation email has been captured");
         return messages.get(messages.size()-1);
     }
     public SimpleMailMessage latestMessageTo(String recipient) {
+        dispatch.run();
         return history.stream().filter(message -> java.util.Arrays.asList(message.getTo()).contains(recipient))
                 .reduce((first, second) -> second).map(SimpleMailMessage::new)
                 .orElseThrow(() -> new IllegalStateException("No message was captured for " + recipient));

@@ -1,6 +1,11 @@
 package com.savannah.identity.service.impl;
-import com.savannah.identity.config.IdentityProperties;
-import com.savannah.identity.service.*;
+
+import com.savannah.identity.service.AccountAccessService;
+import com.savannah.identity.service.ApplicationPasswordService;
+import com.savannah.identity.service.ChallengeService;
+import com.savannah.identity.service.IdentityEmailService;
+import com.savannah.identity.service.PasswordAuthenticationService;
+import com.savannah.identity.service.SecurityAuditService;
 
 import com.savannah.identity.util.ValidationUtils;
 import com.savannah.identity.constant.IdentityConstants;
@@ -33,7 +38,8 @@ public class ApplicationPasswordServiceImpl implements ApplicationPasswordServic
     private final SecurityAuditService audit;
     private final PasswordAuthenticationService authenticator;
     private final Duration resetTtl;
-    public ApplicationPasswordServiceImpl(PasswordAuthenticationService authenticator, IdentityEmailService mail, PasswordEncoder passwordEncoder, SecurityAuditService audit, IdentityProperties properties, AccountAccessService access, ChallengeService challengeService) {
+    public ApplicationPasswordServiceImpl(PasswordAuthenticationService authenticator, IdentityEmailService mail, PasswordEncoder passwordEncoder, SecurityAuditService audit, com.savannah.identity.config.IdentityProperties properties,
+            AccountAccessService access, ChallengeService challengeService) {
         this.access = access;
         this.challengeService = challengeService;
         this.authenticator = authenticator;
@@ -187,6 +193,7 @@ public class ApplicationPasswordServiceImpl implements ApplicationPasswordServic
     }
 
     private void replaceCredential(ApplicationAccount account, String encodedPassword, Instant now) {
+        access.revokeSessions(account.getId(), now);
         ApplicationPasswordCredential current=access.credentials().findByApplicationAccountId(account.getId()).orElse(null);
         if(current==null) {
             access.credentials().save(new ApplicationPasswordCredential(account.getId(),encodedPassword,now));

@@ -16,7 +16,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @TestConfiguration
 public class BddTestConfiguration {
-    @Bean @Primary RecordingJavaMailSender recordingJavaMailSender() { return new RecordingJavaMailSender();
+    @Bean @Primary RecordingJavaMailSender recordingJavaMailSender(
+            org.springframework.beans.factory.ObjectProvider<com.savannah.identity.service.impl.MailDeliveryWorker> worker) {
+        return new RecordingJavaMailSender(() -> worker.getObject().dispatch());
     }
 
     @Bean(destroyMethod = "stop")

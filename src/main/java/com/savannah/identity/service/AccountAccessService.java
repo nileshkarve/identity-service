@@ -22,6 +22,7 @@ public interface AccountAccessService {
     Optional<IdentityUser> findUserByEmail(String email);
     Optional<Application> findApplicationByCode(String code);
     Optional<ApplicationAccount> findAccount(UUID userId, UUID applicationId);
+    void revokeSessions(UUID accountId, java.time.Instant now);
     IdentityUser saveUser(IdentityUser user);
     ApplicationAccount saveAccount(ApplicationAccount account);
 }

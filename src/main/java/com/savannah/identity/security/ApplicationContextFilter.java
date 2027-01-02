@@ -3,7 +3,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import com.savannah.identity.entity.EntityStatus;
 import java.util.ArrayList;
-import java.util.Locale;
+
 import org.springframework.security.core.GrantedAuthority;
 
 import com.savannah.identity.util.CookieUtils;
@@ -70,10 +70,8 @@ public class ApplicationContextFilter extends OncePerRequestFilter {
     private boolean requiresPkce(HttpServletRequest request) {
         String clientId = request.getParameter(IdentityConstants.CLAIM_CLIENT_ID);
         var client = clients.findByClientId(clientId == null ? "" : clientId).orElseThrow();
-        String type = client.getClientType().toUpperCase(Locale.ROOT);
-        return (type.contains(IdentityConstants.CLIENT_TYPE_BFF_MARKER)
-                || type.contains(IdentityConstants.CLIENT_TYPE_PUBLIC_SPA))
-                && (request.getParameter("code_challenge") == null
+        com.savannah.identity.entity.OAuthClientType.valueOf(client.getClientType());
+        return (request.getParameter("code_challenge") == null
                 || !"S256".equals(request.getParameter("code_challenge_method")));
     }
 
@@ -84,8 +82,7 @@ public class ApplicationContextFilter extends OncePerRequestFilter {
     }
 
     private String sessionReference(HttpServletRequest request, Application app) {
-        String reference = request.getHeader(IdentityConstants.HEADER_APPLICATION_CONTEXT);
-        return reference == null ? CookieUtils.findCookieValue(request, ApplicationContextCookie.name(app.getCode())) : reference;
+        return CookieUtils.findCookieValue(request, ApplicationContextCookie.name(app.getCode()));
     }
 
     private void missingSession(HttpServletRequest request, HttpServletResponse response, Application app) throws IOException {
@@ -112,8 +109,8 @@ public class ApplicationContextFilter extends OncePerRequestFilter {
         UserDetails principal = User.withUsername(account.getIdentityUserId().toString())
                 .password("").authorities("ROLE_APP_AUTHENTICATED").build();
         var authentication = new UsernamePasswordAuthenticationToken(principal, "", authorities(session));
-        authentication.setDetails(String.join(":", account.getId().toString(), app.getId().toString(),
-                session.getAuthMethod(), session.getId().toString()));
+        authentication.setDetails(new ApplicationGrantContext(account.getId(), app.getId(),
+                session.getAuthMethod(), session.getId()).encode());
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);

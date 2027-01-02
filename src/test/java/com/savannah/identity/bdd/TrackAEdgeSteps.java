@@ -17,7 +17,10 @@ import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import static org.assertj.core.api.Assertions.*;
 
 public class TrackAEdgeSteps {
-    public TrackAEdgeSteps(com.savannah.identity.bdd.support.TrackAEdgeStepsDependencies.Group0 group0, com.savannah.identity.bdd.support.TrackAEdgeStepsDependencies.Group1 group1, com.savannah.identity.bdd.support.TrackAEdgeStepsDependencies.Group2 group2) {
+    private final ApplicationService applicationService;
+
+    public TrackAEdgeSteps(ApplicationService applicationService, com.savannah.identity.bdd.support.TrackAEdgeStepsDependencies.Group0 group0, com.savannah.identity.bdd.support.TrackAEdgeStepsDependencies.Group1 group1, com.savannah.identity.bdd.support.TrackAEdgeStepsDependencies.Group2 group2) {
+        this.applicationService = applicationService;
         this.group2 = group2;
         this.context = group0.context();
         this.apps = group0.apps();
@@ -59,7 +62,9 @@ public class TrackAEdgeSteps {
         scenario().app.setGoogleOidcEnabled(true);
         scenario().app = apps.saveAndFlush(scenario().app);
         scenario().clientId = "bff-" + suffix + "@service.test";
-        clients.saveAndFlush(new ApplicationOauthClient(scenario().app.getId(), scenario().clientId, "CONFIDENTIAL_BFF", "openid,email"));
+        scenario().scope = scenario().app.getCode().toLowerCase(java.util.Locale.ROOT) + ":accounts.register";
+        scenario().secret = applicationService.createClientRegistration(scenario().app.getCode(), scenario().clientId,
+                "CONFIDENTIAL_BFF", scenario().scope, "https://" + host + "/callback").clientSecret();
         createCaller();
         scenario().email = "edge-" + suffix + "@identity.test";
         scenario().key = UUID.randomUUID().toString();
@@ -74,9 +79,18 @@ public class TrackAEdgeSteps {
         credentials.saveAndFlush(new ApplicationPasswordCredential(ca.getId(), group2.encoder().encode("BFF-Caller-Password-123"), Instant.now()));
     }
 
+    private String machineToken() {
+        var form = new org.springframework.util.LinkedMultiValueMap<String, String>();
+        form.add("grant_type", "client_credentials");
+        form.add("scope", scenario().scope);
+        return http.post().uri("/oauth2/token").contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .headers(headers -> headers.setBasicAuth(scenario().clientId, scenario().secret))
+                .body(form).exchange().expectStatus().isOk().returnResult(Map.class).getResponseBody().get("access_token").toString();
+    }
+
     private void register() {
         scenario().response = http.post().uri("/internal/v1/application-accounts")
-                .headers(h -> { h.setBasicAuth(scenario().clientId, "BFF-Caller-Password-123"); h.set("Idempotency-Key", scenario().key); })
+                .headers(h -> { h.setBearerAuth(machineToken()); h.set("Idempotency-Key", scenario().key); })
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("email", scenario().email, "displayName", "Edge User", "authMethod", "PASSWORD"))
                 .exchange().returnResult(String.class);
@@ -142,6 +156,19 @@ public class TrackAEdgeSteps {
     }
     @When("the target browser requests authorization")
     public void browser() { authorize("text/html"); }
+    @When("the target browser requests authorization through the HTTPS proxy")
+    public void browserThroughProxy() {
+        scenario().response = http.get().uri("/oauth2/authorize?client_id={id}&response_type=code&code_challenge=abc&code_challenge_method=S256",
+                scenario().clientId).header("Accept", "text/html")
+                .header("X-Forwarded-Proto", "https")
+                .header("X-Forwarded-Host", "dev-auth.savannah.com")
+                .exchange().returnResult(String.class);
+        assertThat(scenario().response.getStatus().is3xxRedirection()).isTrue();
+        assertThat(scenario().response.getResponseHeaders().getFirst("Location")).startsWith("https://");
+        assertThat(scenario().response.getResponseHeaders().get("Set-Cookie"))
+                .anyMatch(c -> c.startsWith("APPCTX_CONT_") && c.contains("Secure")
+                        && c.contains("HttpOnly") && c.contains("SameSite=Lax"));
+    }
     private void authorize(String accept) {
         scenario().response = http.get().uri("/oauth2/authorize?client_id={id}&response_type=code&code_challenge=abc&code_challenge_method=S256",
                 scenario().clientId).header("Accept", accept).exchange().returnResult(String.class);
@@ -188,7 +215,7 @@ public class TrackAEdgeSteps {
         jdbc.update("UPDATE IDENTITY_CHALLENGE SET CREATED_AT = ? WHERE TARGET_EMAIL = ? AND STATUS = ?",
                 java.sql.Timestamp.from(Instant.now().minusSeconds(120)), scenario().email, "ACTIVE");
         mail.clear();
-        scenario().response = http.post().uri("/api/v1/public/activations/resend").contentType(MediaType.APPLICATION_JSON)
+        scenario().response = http.post().uri("/api/v1/public/activations/resend").headers(h -> BrowserRequests.csrf(http, h)).contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("email", scenario().email, "applicationCode", scenario().app.getCode())).exchange().returnResult(String.class);
     }
     @Then("the target resend email contains its activation URL")
@@ -201,7 +228,7 @@ public class TrackAEdgeSteps {
     @When("a target password reset is requested")
     public void reset() {
         mail.clear();
-        scenario().response = http.post().uri("/api/v1/public/password-resets").contentType(MediaType.APPLICATION_JSON)
+        scenario().response = http.post().uri("/api/v1/public/password-resets").headers(h -> BrowserRequests.csrf(http, h)).contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("email", scenario().email, "applicationCode", scenario().app.getCode())).exchange().returnResult(String.class);
     }
     @Then("the target reset email contains its reset URL")
@@ -351,6 +378,8 @@ public class TrackAEdgeSteps {
         Application app;
         IdentityUser user;
         ApplicationAccount account;
+        String scope;
+        String secret;
         String clientId, email, key;
         EntityExchangeResult<String> response;
         String subject = UUID.randomUUID().toString();
