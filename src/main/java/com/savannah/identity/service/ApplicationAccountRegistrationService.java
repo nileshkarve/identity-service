@@ -7,7 +7,7 @@ import java.util.UUID;
 public interface ApplicationAccountRegistrationService {
     public RegistrationResult register(String authenticatedClientId, String key, RegistrationRequest request);
     public record RegistrationReceipt(UUID applicationAccountId, ApplicationAccountStatus status,
-            boolean activationEmailSent) {}
+            String deliveryStatus) {}
 
     public record RegistrationResult(int status, String body) {}
 }

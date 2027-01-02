@@ -23,10 +23,10 @@ Feature: Console bootstrap and role-based access control
     When the administrator creates a console user and the user activates the account
     Then the console user can manage applications but cannot create users
 
-  Scenario: SMTP failure rolls back console user creation
+  Scenario: Console creation survives an SMTP outage
     Given an activated console administrator exists
     When a mail delivery failure occurs while an administrator creates a user
-    Then the failed registration leaves no orphaned identity or activation email
+    Then the identity is committed with delivery pending
 
   Scenario: Email casing is retained and invalid identity metadata is rejected
     Given an activated console administrator exists

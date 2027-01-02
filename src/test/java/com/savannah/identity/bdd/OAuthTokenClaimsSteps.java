@@ -328,6 +328,9 @@ public class OAuthTokenClaimsSteps {
 
     @When("the BFF obtains a client-credentials token and submits registration over HTTP")
     public void clientCredentialsRegistration() {
+        scenario().scope = scenario().appCode.toLowerCase(java.util.Locale.ROOT) + ":accounts.register";
+        group1.applicationService().updateClient(scenario().appCode, scenario().clientId, "CONFIDENTIAL_BFF",
+                scenario().scope, scenario().redirectUri, null);
         Map<String, Object> token = tokenRequest(Map.of("grant_type", "client_credentials", "scope", scenario().scope), false);
         assertThat(scenario().status).isEqualTo(200);
         scenario().accessToken = (String) token.get("access_token");
@@ -348,7 +351,7 @@ public class OAuthTokenClaimsSteps {
     @Then("the client-credentials token authorizes internal registration")
     public void assertClientCredentialsRegistration() {
         assertThat(scenario().status).as("registration response: %s; client: %s", scenario().responseBody, scenario().clientId).isEqualTo(202);
-        assertThat(scenario().responseBody).contains("PENDING_VERIFICATION", "activationEmailSent");
+        assertThat(scenario().responseBody).contains("PENDING_VERIFICATION", "deliveryStatus", "PENDING");
     }
 
     private String requestAuthorization(String clientId, String redirect, String requestedScope, String challenge) throws Exception {
@@ -363,7 +366,7 @@ public class OAuthTokenClaimsSteps {
     private void requestAuthorizationResponse(String clientId, String redirect, String requestedScope,
             String challenge, String method) throws Exception {
         var uri = UriComponentsBuilder.newInstance()
-                .scheme("http").host("localhost").port(environment.getRequiredProperty("local.server.port", Integer.class))
+                .scheme("https").host("localhost").port(environment.getRequiredProperty("local.server.port", Integer.class))
                 .path(contextPath).path("/oauth2/authorize")
                 .queryParam("response_type", "code")
                 .queryParam("client_id", clientId)
@@ -377,7 +380,7 @@ public class OAuthTokenClaimsSteps {
 
     private void captureAuthorization(UriComponentsBuilder uri) {
         var response = group0.client().get().uri(uri.build().encode().toUri())
-                .header("X-Application-Context", scenario().applicationReference)
+                .header("Cookie", com.savannah.identity.security.ApplicationContextCookie.name(scenario().appCode) + "=" + scenario().applicationReference)
                 .exchange().returnResult(String.class);
         scenario().lastAuthorizationStatus = response.getStatus().value();
         scenario().lastLocation = response.getResponseHeaders().getFirst("Location");

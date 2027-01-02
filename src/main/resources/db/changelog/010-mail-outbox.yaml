@@ -1,0 +1,54 @@
+databaseChangeLog:
+  - changeSet:
+      id: 010-mail-outbox
+      author: identity
+      changes:
+        - createTable:
+            tableName: MAIL_OUTBOX
+            columns:
+              - column:
+                  name: ID
+                  type: ${VARCHAR_64}
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+              - column:
+                  name: PAYLOAD
+                  type: ${TEXT}
+              - column:
+                  name: AVAILABLE_AT
+                  type: ${TIMESTAMP}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: EXPIRES_AT
+                  type: ${TIMESTAMP}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: OWNER_ID
+                  type: ${VARCHAR_64}
+              - column:
+                  name: ATTEMPTS
+                  type: ${INT}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: STATUS
+                  type: ${VARCHAR_32}
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: MAIL_OUTBOX
+            indexName: IX_MAIL_DUE
+            columns:
+              - column:
+                  name: STATUS
+              - column:
+                  name: AVAILABLE_AT
+        - createIndex:
+            tableName: MAIL_OUTBOX
+            indexName: IX_MAIL_EXP
+            columns:
+              - column:
+                  name: EXPIRES_AT

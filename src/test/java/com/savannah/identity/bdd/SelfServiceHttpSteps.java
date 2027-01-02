@@ -41,7 +41,7 @@ public class SelfServiceHttpSteps {
         updateProfile();
         var methods = client.get()
                 .uri("/api/v1/application-accounts/{accountId}/authentication-methods", state.account().getId())
-                .headers(headers -> headers.setBasicAuth(state.email(), state.password()))
+                .headers(headers -> BrowserRequests.console(client, headers, state.email(), state.password()))
                 .exchange().returnResult(String.class);
         scenario().methodsStatus = methods.getStatus().value();
         scenario().methodsBody = methods.getResponseBody();
@@ -49,7 +49,7 @@ public class SelfServiceHttpSteps {
         var otherAccount = fixtures.createActiveConsolePasswordAccount("other-console-http");
         scenario().foreignMethodsStatus = client.get()
                 .uri("/api/v1/application-accounts/{accountId}/authentication-methods", otherAccount.account().getId())
-                .headers(headers -> headers.setBasicAuth(state.email(), state.password()))
+                .headers(headers -> BrowserRequests.console(client, headers, state.email(), state.password()))
                 .exchange().returnResult(String.class).getStatus().value();
     }
 
@@ -58,7 +58,7 @@ public class SelfServiceHttpSteps {
                 .exchange().returnResult(String.class).getStatus().value();
 
         var profile = client.get().uri("/api/v1/users/me")
-                .headers(headers -> headers.setBasicAuth(state.email(), state.password()))
+                .headers(headers -> BrowserRequests.console(client, headers, state.email(), state.password()))
                 .exchange().returnResult(String.class);
         scenario().profileReadStatus = profile.getStatus().value();
         scenario().profileBody = profile.getResponseBody();
@@ -67,12 +67,12 @@ public class SelfServiceHttpSteps {
     private void updateProfilePart0() {
 
         scenario().languageUpdateStatus = client.patch().uri("/api/v1/users/me")
-                .headers(headers -> headers.setBasicAuth(state.email(), state.password()))
+                .headers(headers -> BrowserRequests.console(client, headers, state.email(), state.password()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("preferredLanguage", "hi"))
                 .exchange().returnResult(String.class).getStatus().value();
         scenario().invalidLanguageStatus = client.patch().uri("/api/v1/users/me")
-                .headers(headers -> headers.setBasicAuth(state.email(), state.password()))
+                .headers(headers -> BrowserRequests.console(client, headers, state.email(), state.password()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("preferredLanguage", "fr"))
                 .exchange().returnResult(String.class).getStatus().value();
@@ -97,20 +97,20 @@ public class SelfServiceHttpSteps {
     public void changePasswordOverHttp() {
         scenario().passwordChangeStatus = client.put()
                 .uri("/api/v1/application-accounts/{accountId}/password", state.account().getId())
-                .headers(headers -> headers.setBasicAuth(state.email(), state.password()))
+                .headers(headers -> BrowserRequests.console(client, headers, state.email(), state.password()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("currentPassword", state.password(), "newPassword", UPDATED_PASSWORD))
                 .exchange().returnResult(String.class).getStatus().value();
 
         scenario().incorrectPasswordStatus = client.put()
                 .uri("/api/v1/application-accounts/{accountId}/password", state.account().getId())
-                .headers(headers -> headers.setBasicAuth(state.email(), UPDATED_PASSWORD))
+                .headers(headers -> BrowserRequests.console(client, headers, state.email(), UPDATED_PASSWORD))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("currentPassword", "incorrect-current-password", "newPassword", state.password()))
                 .exchange().returnResult(String.class).getStatus().value();
 
         scenario().updatedPasswordProfileStatus = client.get().uri("/api/v1/users/me")
-                .headers(headers -> headers.setBasicAuth(state.email(), UPDATED_PASSWORD))
+                .headers(headers -> BrowserRequests.console(client, headers, state.email(), UPDATED_PASSWORD))
                 .exchange().returnResult(String.class).getStatus().value();
     }
 
@@ -123,7 +123,7 @@ public class SelfServiceHttpSteps {
 
     @When("the user logs in and revokes the application session over HTTP")
     public void loginAndRevokeSessionOverHttp() {
-        var login = client.post().uri("/api/v1/authentication-sessions")
+        var login = client.post().uri("/api/v1/authentication-sessions").headers(h -> BrowserRequests.csrf(client, h))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("email", state.email(), "applicationCode", state.applicationCode(),
                         "password", state.password()))
@@ -132,18 +132,34 @@ public class SelfServiceHttpSteps {
         scenario().sessionCookie = login.getResponseHeaders().getFirst("Set-Cookie");
         loginAndRevokeSessionOverHttpPart1();
     }
+    @When("the user logs in through the HTTPS proxy")
+    public void loginThroughProxy() {
+        var login = client.post().uri("/api/v1/authentication-sessions")
+                .headers(h -> {
+                    BrowserRequests.csrf(client, h);
+                    h.set("X-Forwarded-Proto", "https");
+                    h.set("X-Forwarded-Host", "dev-auth.savannah.com");
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("email", state.email(), "applicationCode", state.applicationCode(),
+                        "password", state.password()))
+                .exchange().returnResult(String.class);
+        assertThat(login.getStatus().value()).isEqualTo(200);
+        assertThat(login.getResponseHeaders().getFirst("Set-Cookie"))
+                .contains("APPCTX_" + state.applicationCode(), "Secure", "HttpOnly", "SameSite=Lax");
+    }
     private void loginAndRevokeSessionOverHttpPart1() {
 
         String cookiePair = scenario().sessionCookie == null ? "" : scenario().sessionCookie.split(";", 2)[0];
         var revoke = client.delete().uri("/api/v1/authentication-sessions?applicationCode={code}",
                         state.applicationCode())
-                .header("Cookie", cookiePair)
+                .header("Cookie", cookiePair).headers(h -> BrowserRequests.csrf(client, h))
                 .exchange().returnResult(String.class);
         scenario().sessionRevokeStatus = revoke.getStatus().value();
         scenario().clearedSessionCookie = revoke.getResponseHeaders().getFirst("Set-Cookie");
 
         scenario().missingSessionRevokeStatus = client.delete()
-                .uri("/api/v1/authentication-sessions?applicationCode={code}", state.applicationCode())
+                .uri("/api/v1/authentication-sessions?applicationCode={code}", state.applicationCode()).headers(h -> BrowserRequests.csrf(client, h))
                 .exchange().returnResult(String.class).getStatus().value();
 
     }

@@ -12,6 +12,10 @@ import org.springframework.data.repository.query.Param;
 public interface IdempotencyRecordRepository extends JpaRepository<IdempotencyRecord, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from IdempotencyRecord r where r.id = :id")
+    Optional<IdempotencyRecord> lockLease(@Param("id") UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         select record
           from IdempotencyRecord record

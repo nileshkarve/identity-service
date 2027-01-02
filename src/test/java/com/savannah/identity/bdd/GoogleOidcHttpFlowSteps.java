@@ -295,7 +295,7 @@ public class GoogleOidcHttpFlowSteps {
         assertThat(location).isNotNull().startsWith("/bdd/oauth2/authorize?");
         URI resumedUri = location.startsWith("http")
                 ? URI.create(location)
-                : URI.create("http://localhost:" + group2.environment().getProperty("local.server.port") + location);
+                : URI.create("https://localhost:" + group2.environment().getProperty("local.server.port") + location);
         continuationRoundTripPart0(resumedUri);
     }
     private void continuationRoundTripPart0(URI resumedUri) {

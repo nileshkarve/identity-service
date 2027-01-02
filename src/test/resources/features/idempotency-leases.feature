@@ -9,3 +9,7 @@ Feature: Idempotency lease recovery
     Given a request is already executing under an active idempotency lease
     When a concurrent retry arrives with the same fingerprint
     Then the concurrent retry is told the request is in progress
+
+  Scenario: A replaced worker cannot overwrite the current registration result
+    Given a request is already executing under an active idempotency lease
+    Then a former lease owner cannot complete or fail the renewed request

@@ -1,6 +1,8 @@
 package com.savannah.identity.service.impl;
 import com.savannah.identity.config.IdentityProperties;
-import com.savannah.identity.service.*;
+import com.savannah.identity.service.IdempotencyCoordinator;
+import com.savannah.identity.service.IdempotencyAcquireRaceException;
+import com.savannah.identity.service.IdempotencyConflictException;
 import java.util.Locale;
 
 
@@ -64,7 +66,7 @@ public class IdempotencyCoordinatorImpl implements IdempotencyCoordinator {
                 applicationId, oauthClientId, operation, key, requestHash, now.plus(leaseDuration));
         try {
             records.saveAndFlush(created);
-            return Decision.acquired(created.getId());
+            return Decision.acquired(created.getId(), created.getVersion());
         } catch (DataIntegrityViolationException concurrentInsert) {
             if (isScopeUniqueViolation(concurrentInsert))
                 throw new IdempotencyAcquireRaceException(concurrentInsert);
@@ -85,8 +87,8 @@ public class IdempotencyCoordinatorImpl implements IdempotencyCoordinator {
 
         // FAILED records and expired IN_PROGRESS leases are safe to retry with the same fingerprint.
         record.renewLease(now.plus(leaseDuration));
-        records.save(record);
-        return Decision.acquired(record.getId());
+        records.saveAndFlush(record);
+        return Decision.acquired(record.getId(), record.getVersion());
     }
 
     private boolean isScopeUniqueViolation(DataIntegrityViolationException failure) {
@@ -100,30 +102,22 @@ public class IdempotencyCoordinatorImpl implements IdempotencyCoordinator {
         return detail != null && detail.toUpperCase(Locale.ROOT).contains("UK_IDEMPOTENCY_SCOPE");
     }
 
-    /**
-     * Stores the completed HTTP response for future same-fingerprint replays.
-     *
-     * @param recordId acquired idempotency row
-     * @param responseStatus original HTTP response status
-     * @param responseBody original serialized response body
-     */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void complete(UUID recordId, int responseStatus, String responseBody) {
-        IdempotencyRecord record = records.findById(recordId).orElseThrow();
-        record.complete(responseStatus, responseBody, Instant.now(clock));
-        records.save(record);
+    @Transactional
+    public void complete(Decision lease, int responseStatus, String responseBody) {
+        Instant now = clock.instant();
+        var record = records.lockLease(lease.recordId()).orElseThrow();
+        if (record.getVersion() != lease.fence() || !record.hasActiveLease(now)) {
+            throw new IdempotencyConflictException("Registration lease has expired or changed owner");
+        }
+        record.complete(responseStatus, responseBody, now);
+        records.flush();
     }
 
-    /** Marks an acquired idempotency operation as failed while retaining its retryable lease state. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void fail(UUID recordId) {
-        records.findById(recordId).ifPresent(record -> {
-            record.fail(Instant.now(clock));
-            records.save(record);
-        });
+    public void fail(Decision lease) {
+        records.lockLease(lease.recordId())
+                .filter(record -> record.getVersion() == lease.fence())
+                .filter(record -> record.getStatus() == IdempotencyStatus.IN_PROGRESS)
+                .ifPresent(record -> record.fail(clock.instant()));
     }
-
-
-
-
 }

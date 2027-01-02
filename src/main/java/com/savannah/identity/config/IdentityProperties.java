@@ -20,7 +20,7 @@ public record IdentityProperties(Console console, ApplicationUrls applicationUrl
         emailChange = emailChange == null ? new EmailChange(null) : emailChange;
         password = password == null ? new Password(null, null, 0, null) : password;
         challenge = challenge == null ? new Challenge(null, null) : challenge;
-        jwt = jwt == null ? new Jwt(null, null) : jwt;
+        jwt = jwt == null ? new Jwt(null) : jwt;
     }
 
     private static String fallback(String value, String defaultValue) { return value == null ? defaultValue : value; }
@@ -28,24 +28,24 @@ public record IdentityProperties(Console console, ApplicationUrls applicationUrl
 
     public record Console(String loginUrl, String activationUrl, String passwordResetUrl) {
         public Console {
-            loginUrl = fallback(loginUrl, "http://localhost:3000/login");
-            activationUrl = fallback(activationUrl, "http://localhost:3000/activate");
-            passwordResetUrl = fallback(passwordResetUrl, "http://localhost:3000/reset-password");
+            loginUrl = fallback(loginUrl, "https://localhost:3000/login");
+            activationUrl = fallback(activationUrl, "https://localhost:3000/activate");
+            passwordResetUrl = fallback(passwordResetUrl, "https://localhost:3000/reset-password");
         }
     }
     public record ApplicationUrls(boolean requireHttps) { }
     public record OAuth2(String issuer, Duration accessTokenTtl, String consoleRedirectUri, String consoleAdditionalRedirectUris) {
         public OAuth2 {
-            issuer = fallback(issuer, "http://localhost:8081");
+            issuer = fallback(issuer, "https://localhost:8081");
             accessTokenTtl = fallback(accessTokenTtl, Duration.ofMinutes(5));
             if (accessTokenTtl.isNegative() || accessTokenTtl.isZero() || accessTokenTtl.compareTo(Duration.ofMinutes(10)) > 0)
                 throw new IllegalStateException("OAuth access token TTL must be positive and at most 10 minutes");
-            consoleRedirectUri = fallback(consoleRedirectUri, "http://localhost:3000/oauth/callback");
+            consoleRedirectUri = fallback(consoleRedirectUri, "https://localhost:3000/oauth/callback");
             consoleAdditionalRedirectUris = fallback(consoleAdditionalRedirectUris, "");
         }
     }
     public record Cors(String allowedOrigins) {
-        public Cors { allowedOrigins = fallback(allowedOrigins, "http://localhost:3000"); }
+        public Cors { allowedOrigins = fallback(allowedOrigins, "https://localhost:3000"); }
     }
     public record AppSession(String hmacKey, Duration ttl) {
         public AppSession {
@@ -92,17 +92,9 @@ public record IdentityProperties(Console console, ApplicationUrls applicationUrl
             emailChangeTtl = fallback(emailChangeTtl, Duration.ofMinutes(30));
         }
     }
-    public record Jwt(Local local, Kms kms) {
+    public record Jwt(Kms kms) {
         public Jwt {
-            local = local == null ? new Local(null, null, null) : local;
             kms = kms == null ? new Kms(null, null, null) : kms;
-        }
-        public record Local(String privateKeyPath, String publicKeyPath, String previousPublicKeyPaths) {
-            public Local {
-                privateKeyPath = fallback(privateKeyPath, "");
-                publicKeyPath = fallback(publicKeyPath, "");
-                previousPublicKeyPaths = fallback(previousPublicKeyPaths, "");
-            }
         }
         public record Kms(String baseUrl, String keyVersion, String previousKeyVersions) {
             public Kms {

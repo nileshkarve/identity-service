@@ -38,7 +38,7 @@ public class InternalRegistrationController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Register a password account for the authenticated BFF application", description = "Registers or replays a password account activation request.")
     @ApiResponses({
-        @ApiResponse(responseCode = "202", description = "Activation email sent or cached response replayed", content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = com.savannah.identity.service.ApplicationAccountRegistrationService.RegistrationReceipt.class))),
+        @ApiResponse(responseCode = "202", description = "Registration accepted with delivery pending or original receipt replayed", content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = com.savannah.identity.service.ApplicationAccountRegistrationService.RegistrationReceipt.class))),
         @ApiResponse(responseCode = "400", description = "Invalid registration request", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = org.springframework.http.ProblemDetail.class))),
         @ApiResponse(responseCode = "409", description = "Account or idempotency conflict", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = org.springframework.http.ProblemDetail.class))),
         @ApiResponse(responseCode = "429", description = "Activation cooldown",

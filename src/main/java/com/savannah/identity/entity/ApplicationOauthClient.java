@@ -19,14 +19,19 @@ public class ApplicationOauthClient extends BaseEntity {
 
     @JdbcTypeCode(SqlTypes.BINARY) @Column(name="APPLICATION_ID",nullable=false) private UUID applicationId;
     @Column(name="CLIENT_ID",nullable=false) @ToString.Include private String clientId;
-    @Column(name="CLIENT_TYPE",nullable=false) private String clientType;
+    @Enumerated(EnumType.STRING)
+    @Column(name="CLIENT_TYPE",nullable=false) private OAuthClientType clientType;
     @Column(name="ALLOWED_SCOPES") private String allowedScopes;
     @Column(name="REDIRECT_URIS") private String redirectUris;
     @Enumerated(EnumType.STRING) @Column(name="STATUS",nullable=false) private EntityStatus status=EntityStatus.ACTIVE;
+    public String getClientType() {
+        return clientType.name();
+    }
+
     public ApplicationOauthClient(UUID applicationId,String clientId,String clientType,String allowedScopes) {
         this.applicationId=applicationId;
          this.clientId=clientId;
-         this.clientType=clientType;
+         this.clientType = OAuthClientType.valueOf(clientType);
         this.allowedScopes=allowedScopes;
     }
     public ApplicationOauthClient(UUID applicationId,String clientId,String clientType,String allowedScopes,String redirectUris) {
@@ -34,7 +39,7 @@ public class ApplicationOauthClient extends BaseEntity {
         this.redirectUris=redirectUris;
     }
     public void update(String clientType,String scopes,EntityStatus status) {
-        this.clientType=clientType;
+        this.clientType = OAuthClientType.valueOf(clientType);
          this.allowedScopes=scopes;
         this.status=status;
     }

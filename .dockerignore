@@ -1,0 +1,9 @@
+.git
+target
+.idea
+.vscode
+*.md
+*.p12
+*.pem
+*.log
+logs

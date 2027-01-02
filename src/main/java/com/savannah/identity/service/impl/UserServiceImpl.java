@@ -1,14 +1,29 @@
 package com.savannah.identity.service.impl;
+import com.savannah.identity.repository.ApplicationAuthenticationSessionRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import com.savannah.identity.config.IdentityProperties;
-import com.savannah.identity.service.*;
+import com.savannah.identity.service.AccountAccessService;
+import com.savannah.identity.service.ChallengeService;
+import com.savannah.identity.service.IdentityEmailService;
+import com.savannah.identity.service.RoleService;
+import com.savannah.identity.service.SecurityAuditService;
+import com.savannah.identity.service.UserService;
 import com.savannah.identity.util.ValidationUtils;
 import com.savannah.identity.constant.IdentityConstants;
-import com.savannah.identity.entity.*;
+import com.savannah.identity.entity.Application;
+import com.savannah.identity.entity.ApplicationAccount;
+import com.savannah.identity.entity.ApplicationAccountStatus;
+import com.savannah.identity.entity.AuditEventType;
+import com.savannah.identity.entity.AuditOutcome;
+import com.savannah.identity.entity.ChallengePurpose;
+import com.savannah.identity.entity.EntityStatus;
+import com.savannah.identity.entity.IdentityChallenge;
+import com.savannah.identity.entity.IdentityServiceRole;
+import com.savannah.identity.entity.IdentityUser;
 import org.springframework.security.access.AccessDeniedException;
-import com.savannah.identity.repository.*;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -17,6 +32,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UserServiceImpl implements UserService {
+    private final ApplicationAuthenticationSessionRepository sessions;
     private final ChallengeService challengeService;
     private final AccountAccessService access;
     private final RoleService roleService;
@@ -24,7 +40,9 @@ public class UserServiceImpl implements UserService {
     private final SecurityAuditService audit;
      private final Duration tokenTtl;
     private final String adminEmail;
-    public UserServiceImpl(RoleService roleService, IdentityEmailService mail, SecurityAuditService audit, IdentityProperties properties, AccountAccessService access, ChallengeService challengeService) {
+    public UserServiceImpl(RoleService roleService, IdentityEmailService mail, SecurityAuditService audit, IdentityProperties properties, AccountAccessService access, ChallengeService challengeService,
+            ApplicationAuthenticationSessionRepository sessions) {
+        this.sessions = sessions;
         this.access = access;
         this.challengeService = challengeService;
         this.roleService=roleService;
@@ -76,7 +94,10 @@ public class UserServiceImpl implements UserService {
     }
     @Transactional public IdentityUser updateUser(UUID userId,String displayName,EntityStatus status) {
         IdentityUser user=access.users().findById(userId).orElseThrow(()->new IllegalArgumentException("User not found"));
-        if(status!=null) user.changeStatus(status);
+        if (status != null && status != EntityStatus.ACTIVE) {
+            sessions.revokeForIdentity(userId, null, challengeService.clock().instant());
+        }
+        if (status != null) user.changeStatus(status);
         if(displayName!=null && !displayName.isBlank()) user.updateProfile(displayName,user.getPreferredLanguage(),user.getMobileNumber());
         audit.recordCurrent(AuditEventType.USER_STATUS_CHANGED,AuditOutcome.SUCCESS,null,null,status==null?"profile-updated":status.name());
         return user;

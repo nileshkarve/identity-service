@@ -21,7 +21,6 @@ public final class IdentityConstants {
     public static final String RSASSA_PSS = "RSASSA-PSS";
     public static final String MGF1 = "MGF1";
     public static final String HEADER_CORRELATION_ID = "X-Correlation-ID";
-    public static final String HEADER_APPLICATION_CONTEXT = "X-Application-Context";
     public static final String HEADER_IDEMPOTENCY_KEY = "Idempotency-Key";
     public static final String HEADER_RETRY_AFTER = "Retry-After";
     public static final String COOKIE_APP_CONTEXT_PREFIX = "APPCTX_";
