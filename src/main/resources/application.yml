@@ -17,6 +17,8 @@ spring:
     open-in-view: false
     generate-ddl: false
     hibernate:
+      naming:
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl #MySQL on linux without this property will convert table names to lowercase and fail to find them
       ddl-auto: validate
     properties:
       org.hibernate.envers.audit_table_suffix: _AUDIT
